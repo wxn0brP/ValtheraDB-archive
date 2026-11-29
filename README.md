@@ -29,7 +29,7 @@ Interactively (no flags) it opens a small TUI: pick the variant with the arrow k
 
 Variants `a`, `b` and `c` produce a CRUD package (`db-storage-*`, keyword `vdb-adapter`). Variant `d` produces a specialized package (`db-spec-*`, keyword `vdb-spec`) with a pre-filled `valthera-e2e/config.json` skip list to trim.
 
-See the [adapter guide](https://github.com/wxn0brP/ValtheraDB/blob/master/valthera/docs/dev/adapter.md) for the contract details.
+See the [adapter guide](https://wxn0brp.github.io/ValtheraDB/dev/adapter) for the contract details.
 
 ## Options
 
