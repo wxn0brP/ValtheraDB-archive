@@ -10,7 +10,7 @@ export interface Opts {
 	dir?: string;
 }
 
-export class DbStorageCsv extends CustomAdapterBase {
+export class AdapterCsv extends CustomAdapterBase {
 	version = version;
 
 	constructor(public opts: Opts) {
