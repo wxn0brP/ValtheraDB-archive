@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [0.131.0](https://github.com/wxn0brP/ValtheraDB-storage-csv/compare/v0.130.0...v0.131.0) (2026-11-29)
+
+
+### ⚠ BREAKING CHANGES
+
+* DbStorageCsv -> AdapterCsv
+
+### Features
+
+* DYNAMIC ([d79c4bf](https://github.com/wxn0brP/ValtheraDB-storage-csv/commit/d79c4bf56b87981f1ea2b584e70b9d29589514af))
+
+
+* DbStorageCsv -> AdapterCsv ([b98c8a0](https://github.com/wxn0brP/ValtheraDB-storage-csv/commit/b98c8a0a049a0f9d2a39302aaf87983f9da45461))
+
 ## [0.130.0](https://github.com/wxn0brP/ValtheraDB-storage-csv/compare/v0.120.1...v0.130.0) (2026-11-25)
 
 
