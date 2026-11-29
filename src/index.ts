@@ -7,3 +7,7 @@ export function createCsvValthera(opts: Opts) {
 		adapter: csvStorage,
 	});
 }
+
+export const DYNAMIC = {
+	def: (opts: Opts) => new DbStorageCsv(opts),
+};
