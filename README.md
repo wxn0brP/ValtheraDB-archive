@@ -97,29 +97,6 @@ schemas: {
 
 Endianness: le = little-endian, be = big-endian.
 
-## Low-level API
-
-You can use DbStorageLength directly without the ValtheraDB wrapper:
-
-```typescript
-import { DbStorageLength } from "@wxn0brp/db-storage-length/action";
-
-const storage = new DbStorageLength({
-    dir: "./data",
-    schemas: {
-        sensors: [
-            ["timestamp", "uint32le"],    // 4 bytes
-            ["value",     "float32le"],   // 4 bytes
-            ["label",     16],            // 16-byte string
-        ],
-    },
-});
-
-const rows = await storage.read("sensors");
-// [{ timestamp: 1712345678, value: 23.5 }, ...]
-await storage.write("sensors", rows);
-```
-
 ## License
 
 MIT

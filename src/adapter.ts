@@ -186,7 +186,7 @@ function writeField(
 	return buf;
 }
 
-export class AdapterLength extends CustomAdapterBase {
+export class LengthAdapter extends CustomAdapterBase {
 	version = version;
 	capabilities = {
 		transactions: false,
