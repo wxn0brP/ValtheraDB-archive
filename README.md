@@ -7,7 +7,7 @@ Every record has a statically-defined schema where each field occupies an exact 
 ## Installation
 
 ```bash
-npm i github:wxn0brP/ValtheraDB-storage-length#dist
+npm i @wxn0brp/db-storage-length
 ```
 
 ## Quick start
