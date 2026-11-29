@@ -1,0 +1,49 @@
+{
+    "name": "___package___",
+    "version": "___version___",
+    "main": "dist/index.js",
+    "types": "dist/index.d.ts",
+    "description": "___description___",
+    "repository": {
+        "type": "git",
+        "url": "___repo___"
+    },
+    "homepage": "___homepage___",
+    "author": "___author___",
+    "license": "MIT",
+    "type": "module",
+    "keywords": [
+        "valthera",
+        "valtheradb",
+        "___keyword___",
+        "___name___"
+    ],
+    "scripts": {
+        "build": "tsc && tsc-alias"
+    },
+    "peerDependencies": {
+        "@wxn0brp/db-core": "___core___"
+    },
+    "devDependencies": {
+        "@types/bun": "*",
+        "@wxn0brp/biome": "*",
+        "@wxn0brp/db-core": "___core___",
+        "tsc-alias": "^1",
+        "typescript": "^7"
+    },
+    "files": [
+        "dist"
+    ],
+    "exports": {
+        ".": {
+            "types": "./dist/index.d.ts",
+            "import": "./dist/index.js",
+            "default": "./dist/index.js"
+        },
+        "./*": {
+            "types": "./dist/*.d.ts",
+            "import": "./dist/*.js",
+            "default": "./dist/*.js"
+        }
+    }
+}

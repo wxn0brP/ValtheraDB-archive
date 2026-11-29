@@ -1,0 +1,9 @@
+{
+    "skip": {
+        "domains": [
+            "find-options",
+            "transaction"
+        ],
+        "tests": []
+    }
+}

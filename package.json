@@ -1,0 +1,40 @@
+{
+    "name": "@wxn0brp/create-db-adapter",
+    "version": "0.0.1",
+    "main": "dist/index.js",
+    "description": "Scaffold generator for ValtheraDB storage and specialized adapters",
+    "repository": {
+        "type": "git",
+        "url": "https://github.com/wxn0brP/ValtheraDB-create-adapter.git"
+    },
+    "homepage": "https://github.com/wxn0brP/ValtheraDB-create-adapter",
+    "author": "wxn0brP",
+    "license": "MIT",
+    "type": "module",
+    "keywords": [
+        "valthera",
+        "valtheradb",
+        "vdb-adapter",
+        "scaffold",
+        "create"
+    ],
+    "bin": {
+        "create-db-adapter": "./dist/bin.js"
+    },
+    "scripts": {
+        "build": "tsc && tsc-alias"
+    },
+    "dependencies": {
+        "@inquirer/prompts": "^8.8.1"
+    },
+    "devDependencies": {
+        "@types/bun": "*",
+        "@wxn0brp/biome": "*",
+        "tsc-alias": "^1",
+        "typescript": "^7"
+    },
+    "files": [
+        "dist",
+        "templates"
+    ]
+}
