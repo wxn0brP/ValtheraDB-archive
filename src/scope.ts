@@ -18,16 +18,33 @@ import { IndexConfig, DirIndexOpts } from "@wxn0brp/db-storage-dir-index/types";
 import { GitAdapterOpts } from "@wxn0brp/db-storage-git/types";
 // @ts-ignore
 import { Opts as XlsxOpts } from "@wxn0brp/db-storage-xlsx/action";
+// @ts-ignore
+import { Opts as CsvOpts } from "@wxn0brp/db-storage-csv/adapter";
+// @ts-ignore
+import { PostgreSQLValtheraOptions } from "@wxn0brp/db-storage-postgresql/types";
+// @ts-ignore
+import { MariaDBValtheraOptions } from "@wxn0brp/db-storage-mariadb/types";
 
 export interface ScopeBase {
 	dir(folder: string, opts?: DbDirOpts): any;
 	bin(path: string, opts?: Partial<BinOpts>): any;
+	csv(opts: CsvOpts): any;
 	sqlite: {
 		(file: string, keys?: Record<string, string>, opts?: any): any;
 		bun(file: string, keys?: Record<string, string>, opts?: any): any;
 		node(file: string, keys?: Record<string, string>, opts?: any): any;
 		better(file: string, keys?: Record<string, string>, opts?: any): any;
 	};
+	mariadb: {
+		(connectionString: string, opts?: MariaDBValtheraOptions): any;
+		mariadb(connectionString: string, opts?: MariaDBValtheraOptions): any;
+		mysql2(connectionString: string, opts?: MariaDBValtheraOptions): any;
+		bun(connectionString: string, opts?: MariaDBValtheraOptions): any;
+	};
+	postgresql(
+		connectionString: string,
+		opts?: PostgreSQLValtheraOptions,
+	): any;
 	mongodb(uri: string, dbName: string, opts?: MongoClientOptions): any;
 	rocks(location: string, opts?: RocksOpenOptions): any;
 	crypt(folder: string, options?: EncryptedActionOptions): any;
@@ -41,4 +58,8 @@ export interface ScopeBase {
 	): any;
 	git(opts: GitAdapterOpts): any;
 	xlsx(opts: XlsxOpts): any;
+	spec: {
+		ged(file: string): any;
+		log(rootDir: string): any;
+	};
 }

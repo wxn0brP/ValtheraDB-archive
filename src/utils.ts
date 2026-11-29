@@ -5,11 +5,8 @@ const adapterAliases: Record<string, string> = {
 	client: "@wxn0brp/db-client",
 };
 
-const noNpmAdapter = [
-	"accdb",
-	"length",
+const noNpmAdapter: Record<string, string> = [
 	"crypt",
-	"xlsx",
 ].reduce((acc, key) => {
 	acc[`@wxn0brp/db-storage-${key}`] = `wxn0brP/ValtheraDB-storage-${key}`;
 	return acc;
@@ -45,12 +42,27 @@ export function parseId(id: string) {
 	};
 }
 
+function resolveSpec(pkg: string, variant?: string) {
+	if (pkg !== "spec") return { pkg, variant };
+
+	if (!variant)
+		throw new InvalidOptsError(
+			"id",
+			'"spec" requires a variant, for example "spec:ged"',
+		);
+
+	return {
+		pkg: `@wxn0brp/db-spec-${variant}`,
+	};
+}
+
 export function getConfig(opts: Opts): ResolvedConfig {
 	if (opts.force) {
 		if (typeof opts.force !== "string" || !opts.force.trim())
 			throw new InvalidOptsError("force", "must be a non-empty string");
+		const parsed = parseId(opts.force);
 		return {
-			...parseId(opts.force),
+			...resolveSpec(parsed.pkg, parsed.variant),
 			opts: opts.opts ?? [],
 		};
 	}
@@ -70,9 +82,10 @@ export function getConfig(opts: Opts): ResolvedConfig {
 
 			const optsEnv = process.env[`${envName}_OPTS`];
 			const dbOpts: any[] = optsEnv ? JSON.parse(optsEnv) : (opts.opts ?? []);
+			const parsed = parseId(envValue);
 
 			return {
-				...parseId(envValue),
+				...resolveSpec(parsed.pkg, parsed.variant),
 				opts: dbOpts,
 			};
 		}
@@ -81,8 +94,9 @@ export function getConfig(opts: Opts): ResolvedConfig {
 	if (opts.def) {
 		if (typeof opts.def !== "string" || !opts.def.trim())
 			throw new InvalidOptsError("def", "must be a non-empty string");
+		const parsed = parseId(opts.def);
 		return {
-			...parseId(opts.def),
+			...resolveSpec(parsed.pkg, parsed.variant),
 			opts: opts.opts ?? [],
 		};
 	}
