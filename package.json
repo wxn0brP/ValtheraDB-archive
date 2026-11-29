@@ -23,12 +23,12 @@
         "build": "tsc && tsc-alias"
     },
     "peerDependencies": {
-        "@wxn0brp/db-core": "^0.12.9"
+        "@wxn0brp/db-core": "^0.13.0"
     },
     "devDependencies": {
         "@types/bun": "*",
         "@wxn0brp/biome": "*",
-        "@wxn0brp/db-core": "^0.12.9",
+        "@wxn0brp/db-core": "^0.13.0",
         "tsc-alias": "^1",
         "typescript": "^7"
     },

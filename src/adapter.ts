@@ -1,10 +1,10 @@
 import { CustomFileCpu } from "@wxn0brp/db-core";
-import { CustomActionsBase } from "@wxn0brp/db-core/base/custom";
-import { readFile, writeFile, access } from "fs/promises";
+import { CustomAdapterBase } from "@wxn0brp/db-core/base/customAdapter";
+import { access, readFile, writeFile } from "fs/promises";
 import { parseGedcomToCollections } from "./gedcomParser";
 import { serializeCollections } from "./gedcomSerializer";
 
-export class DbStorageGed extends CustomActionsBase {
+export class AdapterGed extends CustomAdapterBase {
 	private cache = new Map<string, Record<string, any>[]>();
 	private cacheValid = false;
 

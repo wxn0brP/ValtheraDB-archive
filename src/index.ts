@@ -1,6 +1,6 @@
 import { forgeTypedValthera, ValtheraClass } from "@wxn0brp/db-core";
 import type { Collection } from "@wxn0brp/db-core/helpers/collection";
-import { DbStorageGed } from "./action";
+import { AdapterGed } from "./adapter";
 import type { GedEntry, GedTag } from "./types";
 
 export type GedCollections<Tags extends string = GedTag> = {
@@ -10,7 +10,7 @@ export type GedCollections<Tags extends string = GedTag> = {
 export function createGedValthera<Tags extends string = GedTag>(
 	file: string,
 ): ValtheraClass & GedCollections<Tags> {
-	const adapter = new DbStorageGed(file);
+	const adapter = new AdapterGed(file);
 	return forgeTypedValthera(
 		new ValtheraClass({
 			adapter,
@@ -18,5 +18,9 @@ export function createGedValthera<Tags extends string = GedTag>(
 	) as any;
 }
 
-export * from "./action";
+export * from "./adapter";
 export * from "./types";
+
+export const DYNAMIC = {
+	def: (file: string) => new AdapterGed(file),
+};
