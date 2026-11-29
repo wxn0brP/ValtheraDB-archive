@@ -72,14 +72,6 @@ The generated content lives as real files under `templates/`, not as strings in 
 
 To change what gets generated, edit the template file. To change variant facts (kind, keyword, prompt text), edit `src/variants.ts`.
 
-## Programmatic API
-
-```typescript
-import { buildPlan, writePlan, resolveOptions } from "@wxn0brp/create-db-adapter";
-```
-
-`buildPlan` returns an in-memory `{ path, content }[]` without touching the filesystem, which makes it easy to inspect or test.
-
 ## License
 
 MIT
