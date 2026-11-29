@@ -1,12 +1,12 @@
 import { ValtheraClass } from "@wxn0brp/db-core";
-import { DbStorageLength, Opts } from "./adapter";
+import { AdapterLength, Opts } from "./adapter";
 
 export function createLengthValthera(opts: Opts) {
 	return new ValtheraClass({
-		adapter: new DbStorageLength(opts),
+		adapter: new AdapterLength(opts),
 	});
 }
 
 export const DYNAMIC = {
-	def: (opts: Opts) => new DbStorageLength(opts),
+	def: (opts: Opts) => new AdapterLength(opts),
 };

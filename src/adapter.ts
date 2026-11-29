@@ -186,7 +186,7 @@ function writeField(
 	return buf;
 }
 
-export class DbStorageLength extends CustomAdapterBase {
+export class AdapterLength extends CustomAdapterBase {
 	version = version;
 	capabilities = {
 		transactions: false,
