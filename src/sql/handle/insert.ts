@@ -40,7 +40,7 @@ export function handleInsert(query: string) {
 			throw new Error("Number of columns and values does not match");
 	}
 
-	const makeData = (values: string[]) =>
+	const makeData = (values: Array<string | null>) =>
 		Object.fromEntries(
 			keys.map((k, i) => [
 				removeQuotes(k),
@@ -80,8 +80,8 @@ export function handleInsert(query: string) {
 	});
 }
 
-function parseValueTuples(str: string): string[][] {
-	const tuples: string[][] = [];
+function parseValueTuples(str: string): Array<Array<string | null>> {
+	const tuples: Array<Array<string | null>> = [];
 	let depth = 0;
 	let inSingle = false;
 	let inDouble = false;
@@ -145,10 +145,13 @@ function parseTuple(str: string) {
 		if (v.length >= 2) {
 			if (v[0] === "'" && v[v.length - 1] === "'") {
 				v = v.substring(1, v.length - 1);
-			} else if (v[0] === '"' && v[v.length - 1] === '"') {
+				return v;
+			}
+			if (v[0] === '"' && v[v.length - 1] === '"') {
 				v = v.substring(1, v.length - 1);
+				return v;
 			}
 		}
-		return v;
+		return v.toUpperCase() === "NULL" ? null : v;
 	});
 }

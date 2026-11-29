@@ -22,12 +22,28 @@ export function parseReturn(
 	};
 }
 
+export function isQuotedValue(str: string) {
+	const trimmed = str.trim();
+	if (trimmed.length < 2) return false;
+	const quote = trimmed[0];
+	return (
+		(quote === "'" || quote === '"' || quote === "`") &&
+		trimmed[trimmed.length - 1] === quote
+	);
+}
+
 export function parseSet(setString: string) {
 	return Object.fromEntries(
 		setString.split(/\s*,\s*/).map(pair => {
 			const [key, value]: any = pair.split(/\s*=\s*/);
 			let parsedValue: any = value;
-			if (!Number.isNaN(+value)) parsedValue = +value;
+			if (
+				typeof value === "string" &&
+				!isQuotedValue(value) &&
+				value.trim().toUpperCase() === "NULL"
+			)
+				parsedValue = null;
+			else if (!Number.isNaN(+value)) parsedValue = +value;
 			else parsedValue = removeQuotes(value);
 
 			const cleanKey = removeQuotes(key);
@@ -115,6 +131,7 @@ export function normalizeFieldPath(value: string, collection?: string) {
 	return parts.join(".");
 }
 
-export function parseNum(str: string) {
+export function parseNum(str: string | null) {
+	if (str === null) return null;
 	return Number.isNaN(+str) ? str : +str;
 }

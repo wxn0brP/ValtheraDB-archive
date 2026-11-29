@@ -1,7 +1,12 @@
 // It’s cheap - it’s cheap
 // It’s good - it’s cheap
 
-import { assertSafeFieldPath, isUnsafeKey, lastPathPart } from "#sql/utils";
+import {
+	assertSafeFieldPath,
+	isQuotedValue,
+	isUnsafeKey,
+	lastPathPart,
+} from "#sql/utils";
 
 type QueryObject = Record<string, any>;
 
@@ -190,23 +195,22 @@ export function parseWhere(where: string): QueryObject {
 				);
 			}
 
-			// Handle quoted values
+			// Handle quoted values and NULL keyword
 			if (
 				typeof value === "string" &&
-				((value.startsWith("'") && value.endsWith("'")) ||
-					(value.startsWith('"') && value.endsWith('"')))
+				!isQuotedValue(value) &&
+				value.toUpperCase() === "NULL"
 			) {
-				value = value.slice(1, -1);
-			}
-
-			// Handle NULL value
-			if (typeof value === "string" && value.toUpperCase() === "NULL") {
 				value = null;
-			}
+			} else {
+				if (isQuotedValue(value)) {
+					value = value.slice(1, -1);
+				}
 
-			// Parse numeric values
-			if (value !== null && !Number.isNaN(Number(value))) {
-				value = Number(value);
+				// Parse numeric values
+				if (value !== null && !Number.isNaN(Number(value))) {
+					value = Number(value);
+				}
 			}
 
 			// Handle IN, NOT IN, NOT ANY operations
@@ -234,12 +238,10 @@ export function parseWhere(where: string): QueryObject {
 					.split(",")
 					.map((v: string) => {
 						v = v.trim();
-						if (
-							(v.startsWith("'") && v.endsWith("'")) ||
-							(v.startsWith('"') && v.endsWith('"'))
-						) {
+						if (isQuotedValue(v)) {
 							return v.slice(1, -1);
 						}
+						if (v.toUpperCase() === "NULL") return null;
 						return Number.isNaN(Number(v)) ? v : Number(v);
 					});
 			}
@@ -282,17 +284,21 @@ export function parseWhere(where: string): QueryObject {
 				}
 				let val2: any = tokens[++i]?.trim();
 
-				// Handle quoted values for val2
+				// Handle quoted values and NULL keyword for val2
 				if (
 					typeof val2 === "string" &&
-					((val2.startsWith("'") && val2.endsWith("'")) ||
-						(val2.startsWith('"') && val2.endsWith('"')))
+					!isQuotedValue(val2) &&
+					val2.toUpperCase() === "NULL"
 				) {
-					val2 = val2.slice(1, -1);
-				}
-				// Handle numerics for val2
-				if (val2 !== null && !Number.isNaN(Number(val2))) {
-					val2 = Number(val2);
+					val2 = null;
+				} else {
+					if (isQuotedValue(val2)) {
+						val2 = val2.slice(1, -1);
+					}
+					// Handle numerics for val2
+					if (val2 !== null && !Number.isNaN(Number(val2))) {
+						val2 = Number(val2);
+					}
 				}
 
 				if (opToken.toUpperCase() === "NOT BETWEEN") {
