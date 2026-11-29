@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [0.130.2](https://github.com/wxn0brP/ValtheraDB-resolver/compare/v0.130.1...v0.130.2) (2026-11-29)
+
+
+### Features
+
+* update ScopeBase ([e3a2144](https://github.com/wxn0brP/ValtheraDB-resolver/commit/e3a21448051f06eba326acfcdbf19049e52afcf3))
+
 ### [0.130.1](https://github.com/wxn0brP/ValtheraDB-resolver/compare/v0.130.0...v0.130.1) (2026-11-25)
 
 
