@@ -23,5 +23,4 @@ export function createLogValthera<Tags extends string = string>(
 
 export const DYNAMIC = {
 	def: (rootDir: string) => new LogAdapter(rootDir),
-	log: (rootDir: string) => new LogAdapter(rootDir),
 };

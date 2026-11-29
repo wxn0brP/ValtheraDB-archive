@@ -13,6 +13,9 @@
 			"events",
 			"collection-api",
 			"transaction"
+		],
+		"tests": [
+			"ensureCollection-existing-preserves-data"
 		]
 	}
 }

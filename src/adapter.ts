@@ -1,8 +1,8 @@
-import { ActionsBase } from "@wxn0brp/db-core/base/actions";
+import { AdapterBase } from "@wxn0brp/db-core/base/adapter";
 import { addId, addIdBulk } from "@wxn0brp/db-core/helpers/addId";
 import { DataInternal } from "@wxn0brp/db-core/types/data";
 import { VQueryT } from "@wxn0brp/db-core/types/query";
-import { findUtil } from "@wxn0brp/db-core/utils/action";
+import { findUtil } from "@wxn0brp/db-core/utils/findUtil";
 import { findObj, matchObj, updateObj } from "@wxn0brp/db-core/utils/process";
 import { FLAG_ALIVE, FLAG_DELETED } from "./const";
 import { SegmentManager } from "./segment";
@@ -39,7 +39,7 @@ function resolveRecords(records: AnyRecord[]) {
 	return Array.from(alive.values());
 }
 
-export class LogAdapter extends ActionsBase {
+export class LogAdapter extends AdapterBase {
 	private _segments: SegmentManager;
 	_inited = false;
 	version = version;
