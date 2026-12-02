@@ -1,16 +1,21 @@
 import { CacheData } from "./types";
 import { state } from "./var";
 
-const CACHE_KEY = "benchmark-cache";
+const CACHE_NAME = "benchmark-cache-v1";
+const CACHE_KEY = "benchmark-cache.json";
 const CACHE_TTL = 10 * 60 * 1000;
 
-export function loadFromCache() {
+const supportsCache = () => typeof caches !== "undefined";
+
+export async function loadFromCache(): Promise<CacheData | null> {
+	if (!supportsCache()) return null;
 	try {
-		const raw = localStorage.getItem(CACHE_KEY);
-		if (!raw) return null;
-		const data: CacheData = JSON.parse(raw);
+		const cache = await caches.open(CACHE_NAME);
+		const response = await cache.match(CACHE_KEY);
+		if (!response) return null;
+		const data: CacheData = await response.json();
 		if (Date.now() - data.timestamp > CACHE_TTL) {
-			localStorage.removeItem(CACHE_KEY);
+			await cache.delete(CACHE_KEY);
 			return null;
 		}
 		return data;
@@ -19,15 +24,30 @@ export function loadFromCache() {
 	}
 }
 
-export function saveToCache() {
+export async function saveToCache() {
+	if (!supportsCache()) return;
 	const payload: CacheData = {
 		timestamp: Date.now(),
 		...state,
 	};
-	localStorage.setItem(CACHE_KEY, JSON.stringify(payload));
+	try {
+		const cache = await caches.open(CACHE_NAME);
+		await cache.put(
+			CACHE_KEY,
+			new Response(JSON.stringify(payload), {
+				headers: {
+					"content-type": "application/json",
+				},
+			}),
+		);
+	} catch {}
 }
 
-export function clearCache() {
-	localStorage.removeItem(CACHE_KEY);
+export async function clearCache() {
+	if (supportsCache()) {
+		try {
+			await caches.delete(CACHE_NAME);
+		} catch {}
+	}
 	location.reload();
 }

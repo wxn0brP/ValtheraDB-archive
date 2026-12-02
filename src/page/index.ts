@@ -12,7 +12,7 @@ import { normalize, parseEntry } from "./utils";
 import { state } from "./var";
 
 async function loadData() {
-	const cached = loadFromCache();
+	const cached = await loadFromCache();
 	if (cached) {
 		state.adapterConfig = cached.adapterConfig;
 		state.entries = cached.entries;
@@ -56,7 +56,7 @@ async function loadData() {
 
 		state.entries = await Promise.all(fetchPromises);
 		loadLocalResultsIntoState();
-		saveToCache();
+		await saveToCache();
 
 		document.querySelector<HTMLDivElement>("#loader").style.display = "none";
 		document.querySelector<HTMLDivElement>("#content").style.display = "block";
@@ -92,7 +92,9 @@ navLinks.querySelectorAll("a").forEach(link => {
 
 document
 	.querySelector<HTMLButtonElement>("#clear-cache")
-	?.addEventListener("click", clearCache);
+	?.addEventListener("click", () => {
+		clearCache();
+	});
 
 document
 	.querySelector<HTMLButtonElement>("#upload-local-btn")
