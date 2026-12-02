@@ -35,6 +35,8 @@ jobs:
       adapter: "rocks"
       ver: ${{ matrix.ver }}
       os: ${{ matrix.os }}
+      setup: |
+        echo "CXXFLAGS=-include cstdint" >> $GITHUB_ENV
     secrets: inherit
 
   commit-results:
