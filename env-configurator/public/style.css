@@ -1,0 +1,423 @@
+:root {
+	--bg: #141618;
+	--panel: #1d2124;
+	--panel-2: #252a2e;
+	--input: #111315;
+	--border: #3d464d;
+	--border-strong: #6a757e;
+	--text: #f0ede8;
+	--muted: #c2c8cc;
+	--placeholder: #a8b0b6;
+	--accent: #e5a54b;
+	--accent-hover: #f0b35d;
+	--accent-text: #1b1307;
+	--danger: #ff9b8a;
+	--success: #8fd694;
+	--mono: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+}
+
+* {
+	box-sizing: border-box;
+}
+
+[x-cloak] {
+	display: none !important;
+}
+
+html {
+	background: var(--bg);
+}
+
+body {
+	margin: 0;
+	background: var(--bg);
+	color: var(--text);
+	font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+	font-size: 16px;
+	line-height: 1.5;
+}
+
+code,
+input,
+select,
+textarea,
+pre {
+	font-family: var(--mono);
+}
+
+.container {
+	width: min(100%, 820px);
+	margin: 0 auto;
+	padding: 28px 20px 48px;
+}
+
+.top {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 16px;
+	flex-wrap: wrap;
+	padding-bottom: 18px;
+	border-bottom: 1px solid var(--border);
+}
+
+h1 {
+	margin: 0;
+	font-size: clamp(1.4rem, 2.5vw, 1.8rem);
+	font-weight: 650;
+	line-height: 1.25;
+}
+
+h2 {
+	margin: 0 0 4px;
+	font-size: 1.1rem;
+	font-weight: 650;
+}
+
+.path {
+	margin: 4px 0 0;
+	color: var(--muted);
+	font-size: 0.88rem;
+	overflow-wrap: anywhere;
+}
+
+.path code {
+	color: var(--text);
+}
+
+.actions {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex-wrap: wrap;
+}
+
+.dirty {
+	color: var(--accent);
+	font-size: 0.82rem;
+}
+
+.button {
+	appearance: none;
+	min-height: 44px;
+	padding: 0 14px;
+	border: 1px solid var(--border-strong);
+	border-radius: 5px;
+	background: var(--panel-2);
+	color: var(--text);
+	font: inherit;
+	font-size: 0.9rem;
+	font-weight: 550;
+	cursor: pointer;
+}
+
+.button:hover:not(:disabled) {
+	background: #30363b;
+}
+
+.button:disabled {
+	cursor: not-allowed;
+	opacity: 0.6;
+}
+
+.button.primary {
+	background: var(--accent);
+	border-color: var(--accent);
+	color: var(--accent-text);
+}
+
+.button.primary:hover:not(:disabled) {
+	background: var(--accent-hover);
+	border-color: var(--accent-hover);
+}
+
+:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
+}
+
+.notice,
+.state,
+.error-box {
+	margin: 16px 0 0;
+	padding: 12px 14px;
+	border: 1px solid var(--border-strong);
+	border-radius: 5px;
+	background: var(--panel);
+	overflow-wrap: anywhere;
+}
+
+.notice.success {
+	border-color: #4d7a52;
+	color: var(--success);
+}
+
+.notice.error,
+.error-box,
+.state.error {
+	border-color: #8a4f45;
+	color: var(--danger);
+}
+
+.state p,
+.error-box {
+	margin-bottom: 0;
+}
+
+.state .button {
+	margin-top: 12px;
+}
+
+form {
+	margin-top: 20px;
+}
+
+section {
+	padding: 18px 0 8px;
+	border-top: 1px solid var(--border);
+}
+
+section:first-of-type {
+	border-top: 0;
+	padding-top: 0;
+}
+
+.desc {
+	margin: 0 0 10px;
+	color: var(--muted);
+	font-size: 0.86rem;
+	overflow-wrap: anywhere;
+}
+
+.field-list,
+.row-list {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+
+.field {
+	padding: 14px 0;
+	border-bottom: 1px solid var(--border);
+}
+
+.field label {
+	display: block;
+}
+
+.field label code {
+	font-size: 0.86rem;
+	font-weight: 600;
+}
+
+.field .desc {
+	margin: 4px 0 8px;
+}
+
+.required {
+	margin-left: 8px;
+	color: var(--accent);
+	font-size: 0.76rem;
+	font-weight: 600;
+}
+
+.default {
+	float: right;
+	color: var(--muted);
+	font-size: 0.76rem;
+}
+
+.field input[type="text"],
+.field input[type="password"],
+.field input[type="number"],
+.field select,
+.field textarea,
+.row-card input,
+.row-card textarea {
+	display: block;
+	width: 100%;
+	min-height: 44px;
+	margin: 0;
+	padding: 9px 11px;
+	border: 1px solid var(--border-strong);
+	border-radius: 5px;
+	background: var(--input);
+	color: var(--text);
+	font-size: 0.9rem;
+}
+
+.field textarea,
+.row-card textarea {
+	min-height: 78px;
+	resize: vertical;
+	line-height: 1.45;
+}
+
+input::placeholder,
+textarea::placeholder {
+	color: var(--placeholder);
+	opacity: 1;
+}
+
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 1px;
+	border-color: var(--accent);
+}
+
+.toggle {
+	display: inline-flex !important;
+	align-items: center;
+	gap: 10px;
+	min-height: 44px;
+	cursor: pointer;
+	font-size: 0.9rem;
+}
+
+.toggle input[type="checkbox"] {
+	width: 20px;
+	height: 20px;
+	margin: 0;
+	accent-color: var(--accent);
+}
+
+.secret {
+	display: flex;
+	gap: 8px;
+}
+
+.secret input {
+	flex: 1;
+	min-width: 0;
+}
+
+.secret .button {
+	flex: none;
+}
+
+.field-error {
+	margin: 8px 0 0;
+	color: var(--danger);
+	font-size: 0.82rem;
+	overflow-wrap: anywhere;
+}
+
+.field.invalid,
+.row-card.invalid {
+	border-color: #8a4f45;
+}
+
+.field.invalid input,
+.field.invalid select,
+.row-card.invalid input,
+.row-card.invalid textarea {
+	border-color: var(--danger);
+}
+
+.row-list {
+	margin-bottom: 12px;
+}
+
+.row-card {
+	margin: 0 0 10px;
+	padding: 12px;
+	border: 1px solid var(--border);
+	border-radius: 5px;
+	background: var(--panel);
+}
+
+.row-card label {
+	display: block;
+	margin: 0 0 10px;
+	color: var(--muted);
+	font-size: 0.8rem;
+}
+
+.row-card label input,
+.row-card label textarea {
+	margin-top: 5px;
+}
+
+.row-card .button {
+	width: auto;
+}
+
+.footer-actions {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16px;
+	flex-wrap: wrap;
+	margin-top: 24px;
+	padding-top: 18px;
+	border-top: 1px solid var(--border);
+}
+
+.footer-actions .desc {
+	margin: 0;
+}
+
+dialog {
+	width: min(760px, calc(100vw - 2rem));
+	max-height: 85vh;
+	padding: 0;
+	border: 1px solid var(--border-strong);
+	border-radius: 8px;
+	background: var(--panel);
+	color: var(--text);
+}
+
+dialog::backdrop {
+	background: rgba(0, 0, 0, 0.68);
+}
+
+.dialog-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 12px 14px;
+	border-bottom: 1px solid var(--border);
+}
+
+dialog pre {
+	margin: 0;
+	padding: 14px;
+	max-height: calc(85vh - 70px);
+	overflow: auto;
+	background: var(--input);
+	font-size: 0.8rem;
+	line-height: 1.55;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+@media (max-width: 600px) {
+	.container {
+		padding: 18px 14px 36px;
+	}
+
+	.top .actions,
+	.top .actions .button,
+	.footer-actions .actions,
+	.footer-actions .actions .button {
+		flex: 1 1 auto;
+	}
+
+	.default {
+		float: none;
+		display: block;
+		margin-top: 2px;
+	}
+
+	.secret {
+		display: block;
+	}
+
+	.secret .button {
+		width: 100%;
+		margin-top: 8px;
+	}
+}

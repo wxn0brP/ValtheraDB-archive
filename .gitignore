@@ -10,3 +10,4 @@ bun.lock
 
 test.ts
 .env
+.env.tmp-*

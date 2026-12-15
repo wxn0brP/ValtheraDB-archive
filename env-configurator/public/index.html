@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Squirrel env configurator</title>
+	<link rel="stylesheet" href="/style.css">
+	<script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.9/dist/cdn.min.js"></script>
+	<script src="/app.js"></script>
+</head>
+
+<body x-data="configApp()" x-cloak>
+	<main class="container">
+		<header class="top">
+			<div>
+				<h1>Squirrel env configurator</h1>
+				<p class="path">Editing <code x-text="path"></code></p>
+			</div>
+			<div class="actions" x-show="ready">
+				<span x-show="dirty" class="dirty">Unsaved changes</span>
+				<button type="button" class="button" :disabled="saving" @click="preview()">Preview</button>
+				<button type="button" class="button primary" :disabled="saving" @click="save()">Save</button>
+			</div>
+		</header>
+
+		<p class="notice" :class="noticeKind" x-show="notice" x-text="notice"></p>
+
+		<p class="state" x-show="loading">Loading .env...</p>
+
+		<div class="state error" x-show="!loading && error">
+			<p x-text="error"></p>
+			<button type="button" class="button" @click="load()">Retry</button>
+		</div>
+
+		<form x-show="ready" @submit.prevent="save()" novalidate>
+			<p class="error-box" x-show="generalErrors.length" x-text="generalErrors.join(' ')"></p>
+
+			<template x-for="section in sections" :key="section.id">
+				<section :id="'section-' + section.id">
+					<h2 x-text="section.title"></h2>
+					<p class="desc" x-text="section.description" x-show="section.description"></p>
+
+					<template x-if="!section.kind">
+						<ul class="field-list">
+							<template x-for="field in section.fields ?? []" :key="field.key">
+								<li class="field" :class="{ invalid: fieldErrors[field.key] }">
+									<label :for="'field-' + field.key">
+										<code x-text="field.key"></code>
+										<span x-show="field.required" class="required">Required</span>
+										<span x-show="field.default" class="default" x-text="'default: ' + field.default"></span>
+									</label>
+									<p class="desc" x-text="field.description"></p>
+
+									<template x-if="field.type === 'bool'">
+										<label class="toggle">
+											<input type="checkbox" :checked="values[field.key] === 'true'"
+												@change="values[field.key] = $event.target.checked ? 'true' : 'false'; markDirty()">
+											Enabled
+										</label>
+									</template>
+
+									<template x-if="field.type === 'select'">
+										<select :id="'field-' + field.key" x-model="values[field.key]" @change="markDirty()">
+											<template x-for="option in field.options ?? []" :key="option.value">
+												<option :value="option.value" x-text="option.label"
+													:selected="option.value === values[field.key]"></option>
+											</template>
+										</select>
+									</template>
+
+									<template x-if="field.type === 'secret'">
+										<div class="secret">
+											<input :id="'field-' + field.key" :type="revealed[field.key] ? 'text' : 'password'"
+												x-model="values[field.key]" :placeholder="field.placeholder ?? ''"
+												@input="markDirty()" autocomplete="off">
+											<button type="button" class="button"
+												@click="revealed[field.key] = !revealed[field.key]"
+												x-text="revealed[field.key] ? 'Hide' : 'Show'"></button>
+										</div>
+									</template>
+
+									<template x-if="field.type === 'text' || field.type === 'number' || field.type === 'quorum'">
+										<input :id="'field-' + field.key" :type="field.type === 'number' ? 'number' : 'text'"
+											:min="field.min" :max="field.max" :step="field.step"
+											:placeholder="field.placeholder ?? ''" x-model="values[field.key]"
+											@input="markDirty()" autocomplete="off">
+									</template>
+
+									<p class="field-error" x-show="fieldErrors[field.key]" x-text="fieldErrors[field.key]"></p>
+								</li>
+							</template>
+						</ul>
+					</template>
+
+					<template x-if="section.kind === 'seeds'">
+						<div>
+							<p class="desc" x-show="seeds.length === 0">No seed groups yet. Add at least one seed URL.</p>
+							<ul class="row-list" x-show="seeds.length">
+								<template x-for="(seed, index) in seeds" :key="index">
+									<li class="row-card" :class="{ invalid: seedErrors[index] }">
+										<label>Variable key
+											<input type="text" x-model="seed.key" placeholder="SQUIRREL_SEED_name"
+												@input="markDirty()" autocomplete="off">
+										</label>
+										<label>Seed URLs
+											<textarea rows="2" x-model="seed.value" placeholder="http://server1@localhost:18881"
+												@input="markDirty()"></textarea>
+										</label>
+										<p class="field-error" x-show="seedErrors[index]" x-text="seedErrors[index]"></p>
+										<button type="button" class="button" @click="removeSeed(index)">Remove</button>
+									</li>
+								</template>
+							</ul>
+							<button type="button" class="button" @click="addSeed()">Add seed group</button>
+						</div>
+					</template>
+
+					<template x-if="section.kind === 'extras'">
+						<div>
+							<p class="desc" x-show="extras.length === 0">No custom variables.</p>
+							<ul class="row-list" x-show="extras.length">
+								<template x-for="(extra, index) in extras" :key="index">
+									<li class="row-card" :class="{ invalid: extraErrors[index] }">
+										<label>Variable key
+											<input type="text" x-model="extra.key" placeholder="CUSTOM_VARIABLE"
+												@input="markDirty()" autocomplete="off">
+										</label>
+										<label>Value
+											<input type="text" x-model="extra.value" @input="markDirty()" autocomplete="off">
+										</label>
+										<p class="field-error" x-show="extraErrors[index]" x-text="extraErrors[index]"></p>
+										<button type="button" class="button" @click="removeExtra(index)">Remove</button>
+									</li>
+								</template>
+							</ul>
+							<button type="button" class="button" @click="addExtra()">Add custom variable</button>
+						</div>
+					</template>
+				</section>
+			</template>
+
+			<div class="footer-actions">
+				<p class="desc">Saving rewrites .env. Restart Squirrel to load the new environment.</p>
+				<div class="actions">
+					<button type="button" class="button" :disabled="saving" @click="preview()">Preview</button>
+					<button type="submit" class="button primary" :disabled="saving">Save</button>
+				</div>
+			</div>
+		</form>
+	</main>
+
+	<dialog x-ref="previewDialog" aria-labelledby="preview-title" @close="previewOpen = false"
+		@click="if ($event.target === $refs.previewDialog) $refs.previewDialog.close()">
+		<div class="dialog-head">
+			<strong id="preview-title">.env preview</strong>
+			<button type="button" class="button" @click="$refs.previewDialog.close()">Close</button>
+		</div>
+		<pre x-text="previewText"></pre>
+	</dialog>
+</body>
+
+</html>

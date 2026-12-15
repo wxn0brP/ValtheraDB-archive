@@ -117,7 +117,11 @@ Collection operations (`getCollections`, `capabilities`, `ensureCollection`, `re
 
 1. `cp .env.example .env`
 
-2. Edit .env
+2. Edit .env, or manage it in the browser configurator:
+    ```bash
+    bun run env
+    ```
+    Open `http://127.0.0.1:14416`.
 
 3. With Node
     ```bash
