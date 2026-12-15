@@ -1,9 +1,13 @@
+import { genId } from "@wxn0brp/db-core";
 import { VQuery } from "@wxn0brp/db-core/types/query";
 import { FFRequest, FFResponse } from "@wxn0brp/falcon-frame";
 import { logger } from "../logger";
+import { metrics } from "../metrics";
+import { dedupeLww } from "../quorum";
 import { Squirrel } from "../squirrel";
 import { CatchupEntry, Epoch, ServerEpochInfo } from "../types";
-import { COLLECTIONS, HTTP_STATUS } from "../vars";
+import { COLLECTIONS, DEFAULTS, HTTP_STATUS } from "../vars";
+import { fullScanCollectionOp, fullScanReq } from "./fullScan";
 
 export interface CatchupServerOpts {
 	squirrel: Squirrel;
@@ -11,6 +15,7 @@ export interface CatchupServerOpts {
 	req: FFRequest;
 	res: FFResponse;
 	target: ServerEpochInfo;
+	op: string;
 }
 
 export async function useCatchupServer({
@@ -19,30 +24,55 @@ export async function useCatchupServer({
 	req,
 	res,
 	target,
+	op,
 }: CatchupServerOpts) {
 	logger.debug(
 		"CATCHUP",
 		"[V-SQR-08-01] Using catchup server for op:",
-		req.params.op,
+		op,
 		"target:",
 		target.server.id,
 	);
 
-	switch (req.params.op) {
+	switch (op) {
 		case "find":
 		case "findOne":
+			if (!squirrel.config.readFallback) break;
+			{
+				const result = await fullScanReq(squirrel, data, op);
+				return res.json({
+					err: false,
+					result: Array.isArray(result) ? dedupeLww(result) : result,
+				});
+			}
 		case "issetCollection":
 		case "getCollections":
+		case "capabilities":
+			if (!squirrel.config.readFallback) break;
 			return res.json({
-				err: true,
-				msg: "Catchup server does not support find",
+				err: false,
+				result: await fullScanCollectionOp(squirrel, data, op),
 			});
+		default:
+			break;
 	}
+
+	if (
+		op === "find" ||
+		op === "findOne" ||
+		op === "issetCollection" ||
+		op === "getCollections" ||
+		op === "capabilities"
+	)
+		return res.json({
+			err: true,
+			msg: "Catchup server does not support find",
+		});
 
 	const addResult = await useCatchupServerLogic(
 		squirrel,
 		data,
-		req.params.op,
+		op,
 		target.server.id,
 		target.epoch,
 	);
@@ -85,9 +115,12 @@ export async function useCatchupServerLogic(
 			collection: COLLECTIONS.SQUIRREL_CATCHUP,
 			data: {
 				to: serverId,
-				op: op,
+				op,
 				v: data,
 				time: Date.now(),
+				opId: genId(),
+				expiresAt:
+					Date.now() + (squirrel.config.catchupTtl ?? DEFAULTS.catchupTtl),
 			},
 		});
 	} catch (e) {
@@ -103,6 +136,10 @@ export async function useCatchupServerLogic(
 		};
 	}
 
+	metrics.inc("squirrel_catchup_queued_total", {
+		to: serverId,
+		op,
+	});
 	logger.debug(
 		"CATCHUP",
 		"[V-SQR-15-05] Successfully added to catchup server:",

@@ -1,6 +1,8 @@
 import { AdapterInitError } from "@wxn0brp/db-core/errors";
 import { convertIdToUnix } from "@wxn0brp/db-core/utils/id";
+import { HealthTracker } from "./health";
 import { logger } from "./logger";
+import { buildRing, ringKey, ringOwner, RingNode } from "./ring";
 import { Squirrel } from "./squirrel";
 import {
 	Epoch,
@@ -8,14 +10,24 @@ import {
 	ServerInfo,
 	SquirrelConfigDbEntry,
 } from "./types";
-import { parseServerInfo } from "./utils";
-import { COLLECTIONS, TIMEOUTS } from "./vars";
+import { hashString, parseServerInfo } from "./utils";
+import { COLLECTIONS, DEFAULTS } from "./vars";
 
 export class TopologyManager {
 	epochs: Epoch[] = [];
 	servers = new Map<string, ServerInfo>();
+	health: HealthTracker;
+	private _rings = new Map<string, RingNode[]>();
 
-	constructor(public squirrel: Squirrel) {}
+	constructor(public squirrel: Squirrel) {
+		const config = squirrel.config ?? ({} as Squirrel["config"]);
+		this.health = new HealthTracker(
+			config.healthTtl,
+			config.healthFailureThreshold,
+			config.healthOpenMs,
+			config.healthMaxOpenMs,
+		);
+	}
 
 	async init(seeds: string[]) {
 		if (seeds.length === 0)
@@ -24,14 +36,7 @@ export class TopologyManager {
 		let failed = 0;
 		for (const seed of seeds) {
 			const server = parseServerInfo(seed);
-			if (server.id) {
-				logger.debug(
-					"TOPOLOGY",
-					"[V-SQR-01-02] Seed parsed, adding server:",
-					server.id,
-				);
-				this.addServer(server);
-			} else {
+			if (!server.id) {
 				logger.warn("TOPOLOGY", "[V-SQR-01-03] Invalid seed:", seed);
 				failed++;
 				continue;
@@ -49,6 +54,12 @@ export class TopologyManager {
 				continue;
 			}
 			logger.debug("TOPOLOGY", "[V-SQR-01-06] Server is up:", seed);
+			logger.debug(
+				"TOPOLOGY",
+				"[V-SQR-01-02] Seed parsed, adding server:",
+				server.id,
+			);
+			this.addServer(server);
 			await this._getConfig(server.host);
 			logger.debug(
 				"TOPOLOGY",
@@ -137,12 +148,27 @@ export class TopologyManager {
 
 			const epochs = config.filter(d => d._id === "epoch");
 			epochs.forEach(d => {
-				const data = d.v.split(",");
-				const start = +data.shift();
-				if (this.epochs.find(e => e.start === start)) return;
+				let start: number;
+				let vnodes = 0;
+				let serverIds: string[];
+
+				if (d.v.includes("|")) {
+					const [head, vnodesRaw, list] = d.v.split("|");
+					start = +head;
+					vnodes = +vnodesRaw || 0;
+					serverIds = (list ?? "").split(",").filter(Boolean);
+				} else {
+					const data = d.v.split(",");
+					start = +data.shift();
+					serverIds = data;
+				}
+
+				if (!Number.isFinite(start) || this.epochs.find(e => e.start === start))
+					return;
 				this.epochs.push({
 					start,
-					serverIds: data,
+					serverIds,
+					vnodes,
 				});
 			});
 		} catch (e) {
@@ -166,8 +192,27 @@ export class TopologyManager {
 			return null;
 		}
 
-		const idx = this._hash(id) % epoch.serverIds.length;
-		const targetId = epoch.serverIds[idx];
+		const vnodes = epoch.vnodes ?? 0;
+		let idx: number;
+		let targetId: string;
+
+		if (vnodes > 0) {
+			targetId = ringOwner(this._ringFor(epoch), id);
+			idx = epoch.serverIds.indexOf(targetId);
+			if (idx < 0) {
+				logger.error(
+					"TOPOLOGY",
+					"[V-SQR-03-04] Ring owner missing from epoch:",
+					id,
+					targetId,
+				);
+				return null;
+			}
+		} else {
+			idx = this._hash(id) % epoch.serverIds.length;
+			targetId = epoch.serverIds[idx];
+		}
+
 		logger.debug(
 			"TOPOLOGY",
 			"[V-SQR-03-02] Resolving server for id:",
@@ -194,6 +239,16 @@ export class TopologyManager {
 			epoch,
 			idx,
 		};
+	}
+
+	private _ringFor(epoch: Epoch) {
+		const key = ringKey(epoch);
+		let ring = this._rings.get(key);
+		if (!ring) {
+			ring = buildRing(epoch.serverIds, epoch.vnodes ?? 0);
+			this._rings.set(key, ring);
+		}
+		return ring;
 	}
 
 	async getCatchupServer(excludedId: string, epoch: Epoch) {
@@ -246,15 +301,7 @@ export class TopologyManager {
 	}
 
 	async isServerUp(host: string) {
-		try {
-			const res = await fetch(host, {
-				method: "GET",
-				signal: AbortSignal.timeout(TIMEOUTS.SERVER_CHECK),
-			});
-			return !!res.status;
-		} catch {
-			return false;
-		}
+		return this.health.isUp(host);
 	}
 
 	getEpoch(timestamp: number) {
@@ -267,29 +314,27 @@ export class TopologyManager {
 	}
 
 	_hash(key: string) {
-		let h = 2166136261;
-		for (let i = 0; i < key.length; i++) {
-			h ^= key.charCodeAt(i);
-			h = Math.imul(h, 16777619);
-		}
-		return h >>> 0;
+		return hashString(key);
 	}
 
 	async initNewEpoch() {
 		const now = Date.now();
 		logger.info("TOPOLOGY", "[V-SQR-05-01] Creating new epoch at:", now);
 
-		const servers = [
-			...this.servers.keys(),
-		];
+		const servers: string[] = [];
+		for (const [id, server] of this.servers) {
+			if (await this.isServerUp(server.host)) servers.push(id);
+		}
 		if (servers.length === 0)
 			throw new AdapterInitError(new Error("[V-SQR-05-02] No servers found"));
 		servers.sort((a, b) => a.localeCompare(b));
 		logger.info("TOPOLOGY", "[V-SQR-05-03] Servers in new epoch:", servers);
 
+		const vnodes = this.squirrel.config.vNodes ?? DEFAULTS.vNodes;
 		const newEpoch: Epoch = {
 			start: now,
 			serverIds: servers,
+			vnodes,
 		};
 		this.epochs.push(newEpoch);
 
@@ -302,7 +347,7 @@ export class TopologyManager {
 					collection: COLLECTIONS.SQUIRREL,
 					data: {
 						_id: "epoch",
-						v: newEpoch.start + "," + newEpoch.serverIds.join(","),
+						v: `${newEpoch.start}|${vnodes}|${newEpoch.serverIds.join(",")}`,
 					},
 				});
 				logger.debug(

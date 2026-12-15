@@ -2,6 +2,7 @@ import { ValtheraRemote } from "@wxn0brp/db-client";
 import type { ValtheraCompatible } from "@wxn0brp/db-core/types/valthera";
 import { Router } from "@wxn0brp/falcon-frame";
 import { logger } from "./logger";
+import { registerAdmin } from "./router/admin";
 import { registerGetData, welcomeBack } from "./router/getData";
 import { registerLogs } from "./router/logs";
 import { registerDbOp } from "./router/op";
@@ -33,7 +34,22 @@ export class Squirrel {
 
 	getClient(host: string) {
 		if (!this.clients.has(host)) {
-			this.clients.set(host, this.clientProvider(host, this.authConfig));
+			const client = this.clientProvider(host, this.authConfig);
+			this.clients.set(
+				host,
+				new Proxy(client, {
+					get: (target, prop, receiver) => {
+						const value = Reflect.get(target, prop, receiver);
+						if (typeof value !== "function") return value;
+						return async (...args: any[]) => {
+							const result = await value.apply(target, args);
+							if (this.topology.health.isDown(host))
+								this.topology.health.invalidate(host);
+							return result;
+						};
+					},
+				}),
+			);
 		}
 		return this.clients.get(host);
 	}
@@ -111,6 +127,7 @@ export class Squirrel {
 		});
 
 		registerLogs(this);
+		registerAdmin(this);
 
 		this.app.use((req, res, next) => {
 			const { auth, db } = req.body;

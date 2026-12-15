@@ -3,16 +3,15 @@ import { QueryValidationError } from "@wxn0brp/db-core/errors";
 import type { Data } from "@wxn0brp/db-core/types/data";
 import type { VQueryT } from "@wxn0brp/db-core/types/query";
 import { logger } from "../logger";
+import { metrics } from "../metrics";
+import { attachQuorum, evaluateQuorum, QuorumStatus } from "../quorum";
+import { withRetry } from "../retry";
 import { useCatchupServerLogic } from "../router/catchup";
 import { Squirrel } from "../squirrel";
 import { Epoch, ServerInfo } from "../types";
-import { squirrelTimeKey } from "../vars";
+import { DEFAULTS, squirrelTimeKey } from "../vars";
 import { getReplicaServers } from "./utils";
 
-/**
- * Routes every entry of a bulkAdd to the server (or replica set) owning its `_id`.
- * Entries without an `_id` (only when `id_gen: false`) are broadcast to all servers.
- */
 export async function bulkAddOp(
 	squirrel: Squirrel,
 	query: VQueryT.BulkAdd,
@@ -29,6 +28,7 @@ export async function bulkAddOp(
 	const epoch = squirrel.topology.getEpoch(Date.now());
 
 	const results: Data[] = [];
+	let quorumStatus: QuorumStatus | null = null;
 
 	for (const raw of datas) {
 		const item = raw as Data;
@@ -59,13 +59,37 @@ export async function bulkAddOp(
 			targets,
 			epoch,
 		);
+
+		const status = evaluateQuorum(
+			squirrel,
+			squirrel.config.writeQuorum,
+			DEFAULTS.writeQuorum,
+			targets.length,
+			written,
+			"[V-SQR-18-04] Write",
+		);
+		if (status) {
+			quorumStatus ??= status;
+			logger.warn(
+				"BULKADD",
+				"[V-SQR-18-04] Write quorum not met for",
+				item._id,
+				":",
+				written,
+			);
+			metrics.inc("squirrel_quorum_degraded_total", {
+				kind: "write",
+				mode: status.mode,
+			});
+		}
+
 		if (!written) continue;
 
 		if (replicationEnabled) delete (stored as any)[squirrelTimeKey];
 		results.push(stored);
 	}
 
-	return results;
+	return attachQuorum(results, quorumStatus);
 }
 
 function resolveTargets(squirrel: Squirrel, id?: string): ServerInfo[] {
@@ -90,17 +114,30 @@ async function writeItem(
 	item: Data,
 	targets: ServerInfo[],
 	epoch: Epoch,
-): Promise<boolean> {
-	let written = false;
+) {
+	let written = 0;
 
 	for (const server of targets) {
 		try {
-			await squirrel.getClient(server.host).add({
-				collection,
-				data: item,
-				id_gen: false,
+			await withRetry(
+				"add",
+				() =>
+					squirrel.getClient(server.host).add({
+						collection,
+						data: item,
+						id_gen: false,
+					}),
+				{
+					retries: squirrel.config.clientRetries ?? 0,
+					timeoutMs: squirrel.config.clientTimeout ?? DEFAULTS.clientTimeout,
+				},
+			);
+			written++;
+			metrics.inc("squirrel_replication_write_total", {
+				op: "add",
+				server: server.id,
+				result: "ok",
 			});
-			written = true;
 		} catch (e) {
 			logger.error(
 				"BULKADD",
@@ -109,6 +146,11 @@ async function writeItem(
 				":",
 				(e as any)?.message ?? e,
 			);
+			metrics.inc("squirrel_replication_write_total", {
+				op: "add",
+				server: server.id,
+				result: "error",
+			});
 			if (!squirrel.config.allowCatchupServer || !epoch) continue;
 
 			const result = await useCatchupServerLogic(
@@ -122,7 +164,7 @@ async function writeItem(
 				server.id,
 				epoch,
 			);
-			if (!("err" in result)) written = true;
+			if (!("err" in result)) written++;
 			else
 				logger.warn(
 					"BULKADD",
