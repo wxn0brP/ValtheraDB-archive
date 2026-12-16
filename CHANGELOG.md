@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [0.130.2](https://github.com/wxn0brP/ValtheraDB-string-query/compare/v0.130.1...v0.130.2) (2026-12-16)
+
+
+### Features
+
+* improve ([bf1622d](https://github.com/wxn0brP/ValtheraDB-string-query/commit/bf1622d0a4005c95ac7071a7c92c5b2fc3e52626))
+
 ### [0.130.1](https://github.com/wxn0brP/ValtheraDB-string-query/compare/v0.130.0...v0.130.1) (2026-11-29)
 
 
