@@ -1,12 +1,24 @@
 import {
+	COLLECTION_SRC,
 	assertSafeFieldPath,
-	parseNum,
+	parseLiteral,
 	parseReturn,
 	parseSet,
+	parseUpdateSet,
 	removeQuotes,
+	stripIdentQuotes,
 } from "#sql/utils";
 
 export function handleInsert(query: string) {
+	const setMatch = query.match(
+		new RegExp(`^INSERT\\s+INTO\\s+(${COLLECTION_SRC})\\s+SET\\s+(.+)$`, "i"),
+	);
+	if (setMatch) {
+		return parseReturn("add", stripIdentQuotes(setMatch[1]), {
+			data: parseSet(setMatch[2]),
+		});
+	}
+
 	const match = query.match(
 		/INSERT INTO\s+((?:`[^`]+`|"[^"]+"|\w+(?:\.\w+)*))\s*\(\s*([^)]+)\s*\)\s*VALUES\s*(.+)$/i,
 	);
@@ -19,6 +31,19 @@ export function handleInsert(query: string) {
 
 	let onDuplicateUpdate: string | null = null;
 	let onDuplicateDelete = false;
+	const conflictMatch = rest.match(
+		/\s+ON\s+CONFLICT(?:\s*\(([^)]*)\))?\s+DO\s+(UPDATE\s+.+|NOTHING)\s*$/i,
+	);
+	if (conflictMatch) {
+		if (/^NOTHING$/i.test(conflictMatch[2]))
+			throw new Error("ON CONFLICT DO NOTHING is not supported by ValtheraDB");
+		rest = rest.substring(0, conflictMatch.index).trim();
+		onDuplicateUpdate = conflictMatch[2]
+			.replace(/^UPDATE\s+SET\s+/i, "")
+			.replace(/^UPDATE\s+/i, "")
+			.trim();
+	}
+
 	const dupMatch = rest.match(
 		/\s+ON\s+DUPLICATE\s+KEY\s+(UPDATE\s+.+|DELETE)\s*$/i,
 	);
@@ -44,7 +69,7 @@ export function handleInsert(query: string) {
 		Object.fromEntries(
 			keys.map((k, i) => [
 				removeQuotes(k),
-				parseNum(values[i]),
+				parseLiteral(values[i]),
 			]),
 		);
 
@@ -54,7 +79,7 @@ export function handleInsert(query: string) {
 		const data = makeData(tuples[0]);
 		return parseReturn("updateOneOrAdd", collection, {
 			search: data,
-			updater: parseSet(onDuplicateUpdate),
+			updater: parseUpdateSet(onDuplicateUpdate),
 			add_arg: data,
 		});
 	}
@@ -140,18 +165,5 @@ function parseTuple(str: string) {
 	}
 	tokens.push(current);
 
-	return tokens.map(v => {
-		v = v.trim();
-		if (v.length >= 2) {
-			if (v[0] === "'" && v[v.length - 1] === "'") {
-				v = v.substring(1, v.length - 1);
-				return v;
-			}
-			if (v[0] === '"' && v[v.length - 1] === '"') {
-				v = v.substring(1, v.length - 1);
-				return v;
-			}
-		}
-		return v.toUpperCase() === "NULL" ? null : v;
-	});
+	return tokens.map(v => v.trim());
 }

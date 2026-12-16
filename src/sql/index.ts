@@ -1,5 +1,10 @@
 import { Opts, ValtheraParser } from "../types";
 import {
+	assertBalancedQuotes,
+	normalizeQuery,
+	splitSqlStatements,
+} from "./utils";
+import {
 	handleCreate,
 	handleCreateIndex,
 	handleDrop,
@@ -25,8 +30,11 @@ const SQL_METHODS = [
 
 class SQLParser implements ValtheraParser {
 	parse(query: string, opts?: Opts) {
-		query = query.replace(/\s+/g, " ").trim();
-		if (query.endsWith(";")) query = query.slice(0, -1);
+		query = normalizeQuery(query);
+		if (!query) throw new Error("Empty SQL query");
+		assertBalancedQuotes(query);
+		if (splitSqlStatements(query).length > 1)
+			throw new Error("Multiple statements in parse(); use parseAll()");
 		const tokens = query.split(/\s+/);
 		const method = tokens[0].toUpperCase();
 
@@ -54,6 +62,15 @@ class SQLParser implements ValtheraParser {
 		} else {
 			throw new Error(formatUnknownMethodError(tokens[0]));
 		}
+	}
+
+	parseAll(query: string, opts?: Opts) {
+		const normalized = normalizeQuery(query);
+		if (!normalized) throw new Error("Empty SQL query");
+		assertBalancedQuotes(normalized);
+		return splitSqlStatements(normalized).map(statement =>
+			this.parse(statement, opts),
+		);
 	}
 }
 

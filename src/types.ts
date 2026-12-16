@@ -14,4 +14,5 @@ export interface Opts {
 
 export interface ValtheraParser {
 	parse(query: string, opts?: Opts): ValtheraQuery;
+	parseAll?(query: string, opts?: Opts): ValtheraQuery[];
 }

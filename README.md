@@ -29,6 +29,11 @@ const parsedQuery = sqlParser.parse("SELECT * FROM users WHERE id = 1");
 ValtheraDB method and `query` is its argument, for example
 `db.find(parsedQuery.query)`.
 
+`parseAll(query, opts?)` returns an array of results for semicolon-separated
+statements. `parse` rejects multiple statements and points to `parseAll`.
+Line (`--`) and block (`/* ... */`) comments are stripped before parsing, as are
+leading and repeated trailing semicolons.
+
 ## Commands
 
 | SQL command                  | ValtheraDB method                    |
@@ -36,7 +41,9 @@ ValtheraDB method and `query` is its argument, for example
 | `SELECT`                     | `find` (`count` for `COUNT(*)`)      |
 | `SELECT ... JOIN`            | `relation-find`                      |
 | `INSERT`                     | `add` / `bulkAdd`                    |
+| `INSERT ... SET`             | `add`                                |
 | `INSERT ... ON DUPLICATE KEY` | `updateOneOrAdd` / `toggleOne`      |
+| `INSERT ... ON CONFLICT DO UPDATE` | `updateOneOrAdd`               |
 | `UPDATE`                     | `update`                             |
 | `DELETE`                     | `remove`                             |
 | `GET COLLECTIONS`            | `getCollections`                     |
@@ -47,7 +54,7 @@ ValtheraDB method and `query` is its argument, for example
 | `DROP INDEX`                 | `removeIndex`                        |
 
 `TABLE` and `COLLECTION` are synonyms, as are `IF NOT EXISTS` and `IF EXISTS`.
-A trailing `;` is stripped.
+Trailing semicolons are stripped.
 
 ## SELECT
 
@@ -55,15 +62,23 @@ A trailing `;` is stripped.
 SELECT name, email FROM users WHERE active = 1 ORDER BY name DESC LIMIT 10 OFFSET 20
 ```
 
--   Projection: `*`, a column list, or `* EXCLUDE a, b`.
--   WHERE: `=`, `<`, `>`, `<=`, `>=`, `!=`/`<>`, `IN`/`NOT IN`/`NOT ANY`,
-    `IS [NOT] NULL`, `LIKE`/`ILIKE` (with `%` and `_`), `BETWEEN`, plus `AND`,
-    `OR` and parentheses.
--   `ORDER BY field [ASC|DESC]` or `ORDER BY random()`, `GROUP BY field[, ...]`,
-    `LIMIT n`, `OFFSET n`, `REVERSE`.
--   Aggregates `MIN`, `MAX`, `AVG`, `COUNT` with an optional `AS alias`. Without
-    one the parser derives the alias (`min_age`, ...).
+-   Projection: `*`, a column list, `DISTINCT field`, or `* EXCLUDE a, b`.
+-   WHERE: `=`, `<`, `>`, `<=`, `>=`, `!=`/`<>`, `IN`/`NOT IN`/`ANY`/`NOT ANY`
+    (`NOT ANY` maps to `$nin`), `ALL`/`NOT ALL` (`$arrIncAll`), `IS [NOT] NULL`,
+    `IS [NOT] TYPE string|number|boolean|...`, `EXISTS`/`NOT EXISTS`, `SIZE n`,
+    `LIKE`/`ILIKE` (with `%` and `_`), `BETWEEN`, plus `AND`, `OR`, unary `NOT`
+    and parentheses.
+-   `ORDER BY field [ASC|DESC]` (comma-separated fields are supported), or
+    `ORDER BY random()`, `GROUP BY field[, ...]`, `LIMIT n`, `LIMIT offset, n`,
+    `OFFSET n`, `REVERSE`.
+-   Aggregates `MIN`, `MAX`, `AVG`, `SUM`, `COUNT` with an optional `AS alias`.
+    Without one the parser derives the alias (`min_age`, `sum_price`, ...).
 -   `COUNT(*)` must be used alone and maps to the `count` method.
+
+String literals accept SQL's doubled quotes (`'O''Brien'`), and booleans use
+`TRUE`/`FALSE`. `LIKE 'Jo%'` and `LIKE '%hn'` map to the cheaper core
+`$startsWith`/`$endsWith` operators; patterns with wildcards on both sides stay
+`$regex`.
 
 Projection goes to `query.findOpts`; sorting, paging, grouping and aggregates go
 to `query.dbFindOpts`.
@@ -73,7 +88,10 @@ to `query.dbFindOpts`.
 When `opts.defaultDbKey` is set, a `JOIN ... ON` query resolves to
 `relation-find`, with `[path, search, relations, findOpts, dbFindOpts]` in
 `relation`. Without `defaultDbKey` the JOIN is ignored and a plain `find` is
-returned.
+returned. `INNER`, `LEFT`, `RIGHT`, `FULL` and `CROSS` (optionally with `OUTER`)
+are accepted as synonyms; aliases use `AS` or a bare name, and paths resolve to
+the real table name. An `ON` clause may contain several equalities joined by
+`AND`; the first one that identifies the primary/foreign key is used.
 
 ```typescript
 sqlParser.parse(
@@ -100,11 +118,17 @@ UPDATE users SET name = 'John' WHERE id = 1
 DELETE FROM users WHERE id = 1
 ```
 
-Multiple rows map to `bulkAdd`. `ON DUPLICATE KEY UPDATE ...` maps to
-`updateOneOrAdd` and `ON DUPLICATE KEY DELETE` to `toggleOne`; both need exactly
-one row. `UPDATE` requires `WHERE`, and `DELETE` without `WHERE` clears the
-collection. Values may be single or double quoted, and numeric literals become
-numbers.
+Multiple rows map to `bulkAdd`. `ON DUPLICATE KEY UPDATE ...` and PostgreSQL's
+`ON CONFLICT (...) DO UPDATE SET ...` map to `updateOneOrAdd`, while
+`ON DUPLICATE KEY DELETE` maps to `toggleOne`; all need exactly one row.
+`ON CONFLICT DO NOTHING` is rejected because ValtheraDB has no skip-on-duplicate
+method. `INSERT INTO users SET a = 1, b = 2` is accepted as an `add`.
+
+`UPDATE` requires `WHERE`; use `WHERE 1` for a full update. `DELETE` without
+`WHERE` clears the collection. Values may be single or double quoted, numeric
+literals become numbers, and `TRUE`/`FALSE` become booleans. A self-referencing
+assignment such as `SET count = count + 1` maps to core `$inc` (`-` maps to
+`$dec`) and can be mixed with plain assignments.
 
 ## Collections and indexes
 
@@ -134,7 +158,12 @@ a table to the database key it lives in, falling back to `defaultDbKey`.
 
 Invalid input throws an `Error` with a descriptive message. Unknown commands
 suggest the closest match, for example
-`Unknown SQL command 'SELECTT'. Did you mean 'SELECT'?`.
+`Unknown SQL command 'SELECTT'. Did you mean 'SELECT'?`. Empty queries,
+unterminated string literals and multiple statements passed to `parse` are also
+reported explicitly.
+
+`HAVING`, subqueries and `LIMIT`/`ORDER BY` on `UPDATE` or `DELETE` are not
+supported because the current ValtheraDB API has no equivalent.
 
 ## License
 

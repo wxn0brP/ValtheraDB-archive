@@ -44,7 +44,7 @@ describe("SQL Parser - INSERT", () => {
 		expect(parsedQuery.query.data).toEqual({
 			id: 1,
 			name: "Jane",
-			active: "true",
+			active: true,
 			score: 95.5,
 		});
 	});

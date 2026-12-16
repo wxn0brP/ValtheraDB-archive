@@ -1,6 +1,7 @@
 import {
 	COLLECTION_SRC,
 	FIELD_SRC,
+	isQuotedValue,
 	normalizeFieldPath,
 	parseReturn,
 	splitOutsideQuotes,
@@ -18,22 +19,48 @@ type SelectClauses = {
 	dbFindOpts: DbFindOpts;
 };
 
+type ClauseName =
+	| "WHERE"
+	| "GROUP BY"
+	| "ORDER BY"
+	| "LIMIT"
+	| "OFFSET"
+	| "REVERSE";
+
+const CLAUSE_NAMES: ClauseName[] = [
+	"WHERE",
+	"GROUP BY",
+	"ORDER BY",
+	"LIMIT",
+	"OFFSET",
+	"REVERSE",
+];
+const JOIN_PREFIX =
+	"(?:(?:INNER|LEFT|RIGHT|FULL|CROSS)\\s+(?:OUTER\\s+)?)?JOIN";
+
 export function handleSelect(query: string, opts?: Opts): ValtheraQuery {
 	const { mainQueryPart, whereClauseStr, groupClauseStr, dbFindOpts } =
 		parseSelectClauses(query);
 
 	const match = mainQueryPart.match(
 		new RegExp(
-			`SELECT\\s+(.+?)\\s+FROM\\s+(${COLLECTION_SRC})((?:\\s+JOIN\\s+.+)*)?`,
+			`SELECT\\s+(.+?)\\s+FROM\\s+(${COLLECTION_SRC})((?:\\s+${JOIN_PREFIX}\\s+.+)*)?`,
 			"i",
 		),
 	);
 	if (!match) throw new Error(formatSelectSyntaxError(mainQueryPart));
 
-	const columnsPart = match[1].trim();
+	const rawColumnsPart = match[1].trim();
+	const distinct = /^DISTINCT\b/i.test(rawColumnsPart);
+	const columnsPart = distinct
+		? rawColumnsPart.replace(/^DISTINCT\s+/i, "").trim()
+		: rawColumnsPart;
 	const collection = stripIdentQuotes(match[2]);
 	const joinPart = match[3] || "";
 	const whereClause = whereClauseStr ? parseWhere(whereClauseStr) : {};
+
+	if (distinct)
+		dbFindOpts.distinct = parseDistinctField(columnsPart, collection);
 
 	if (isCountStarSelect(columnsPart)) {
 		assertCountStarAllowed({
@@ -59,7 +86,11 @@ export function handleSelect(query: string, opts?: Opts): ValtheraQuery {
 			opts.defaultDbKey,
 			opts.tableDbMap,
 		);
-		const relations = relationsEngine.buildRelations(joinClauses, collection);
+		const relations = relationsEngine.buildRelations(
+			joinClauses,
+			collection,
+			parseJoinTables(joinPart),
+		);
 		const path = [
 			opts.defaultDbKey,
 			collection,
@@ -86,112 +117,53 @@ export function handleSelect(query: string, opts?: Opts): ValtheraQuery {
 }
 
 function parseSelectClauses(query: string): SelectClauses {
-	const whereIndex = findKeywordOutsideQuotes(query, "WHERE");
-	const groupIndex = findKeywordOutsideQuotes(query, "GROUP BY");
-	const orderIndex = findKeywordOutsideQuotes(query, "ORDER BY");
-	const reverseIndex = findReverseClauseIndex(query);
 	const offsetIndex = findNumericClauseIndex(query, "OFFSET");
-	const limitIndex = findNumericClauseIndex(
-		query,
-		"LIMIT",
-		offsetIndex === -1 ? query.length : offsetIndex,
-	);
-	const clauseIndexes = [
-		whereIndex,
-		groupIndex,
-		orderIndex,
-		limitIndex,
-		offsetIndex,
-		reverseIndex,
-	].filter(i => i !== -1);
-	const mainEnd = clauseIndexes.length
-		? Math.min(...clauseIndexes)
-		: query.length;
-
+	const indexes: Record<ClauseName, number> = {
+		WHERE: findKeywordOutsideQuotes(query, "WHERE"),
+		"GROUP BY": findKeywordOutsideQuotes(query, "GROUP BY"),
+		"ORDER BY": findKeywordOutsideQuotes(query, "ORDER BY"),
+		LIMIT: findNumericClauseIndex(
+			query,
+			"LIMIT",
+			offsetIndex === -1 ? query.length : offsetIndex,
+		),
+		OFFSET: offsetIndex,
+		REVERSE: findReverseClauseIndex(query),
+	};
+	const clauses = CLAUSE_NAMES.map(name => ({
+		name,
+		index: indexes[name],
+	}))
+		.filter(clause => clause.index !== -1)
+		.sort((a, b) => a.index - b.index);
+	const mainEnd = clauses.length ? clauses[0].index : query.length;
 	const mainQueryPart = query.substring(0, mainEnd).trim();
-	const whereClauseStr =
-		whereIndex !== -1
-			? query
-					.substring(
-						whereIndex + "WHERE".length,
-						nextClauseIndex(query.length, whereIndex, [
-							groupIndex,
-							orderIndex,
-							limitIndex,
-							offsetIndex,
-							reverseIndex,
-						]),
-					)
-					.trim()
-			: undefined;
-	const groupClauseStr =
-		groupIndex !== -1
-			? query
-					.substring(
-						groupIndex + "GROUP BY".length,
-						nextClauseIndex(query.length, groupIndex, [
-							orderIndex,
-							limitIndex,
-							offsetIndex,
-							reverseIndex,
-						]),
-					)
-					.trim()
-			: undefined;
-	const orderClauseStr =
-		orderIndex !== -1
-			? query
-					.substring(
-						orderIndex + "ORDER BY".length,
-						nextClauseIndex(query.length, orderIndex, [
-							limitIndex,
-							offsetIndex,
-							reverseIndex,
-						]),
-					)
-					.trim()
-			: undefined;
-	const limitClauseStr =
-		limitIndex !== -1
-			? query
-					.substring(
-						limitIndex + "LIMIT".length,
-						nextClauseIndex(query.length, limitIndex, [
-							offsetIndex,
-							reverseIndex,
-						]),
-					)
-					.trim()
-			: undefined;
-	const offsetClauseStr =
-		offsetIndex !== -1
-			? query
-					.substring(
-						offsetIndex + "OFFSET".length,
-						nextClauseIndex(query.length, offsetIndex, [
-							reverseIndex,
-						]),
-					)
-					.trim()
-			: undefined;
+
+	const clauseText = (name: ClauseName) => {
+		const index = indexes[name];
+		if (index === -1) return undefined;
+		const next = clauses.find(clause => clause.index > index);
+		const end = next ? next.index : query.length;
+		return query.substring(index + name.length, end).trim();
+	};
+
+	const whereClauseStr = clauseText("WHERE");
+	const groupClauseStr = clauseText("GROUP BY");
+	const orderClauseStr = clauseText("ORDER BY");
+	const limitClauseStr = clauseText("LIMIT");
+	const offsetClauseStr = clauseText("OFFSET");
 
 	const dbFindOpts: DbFindOpts = {};
-
-	if (orderClauseStr !== undefined) {
+	if (orderClauseStr !== undefined)
 		Object.assign(dbFindOpts, parseOrderClause(orderClauseStr));
-	}
-	if (limitClauseStr !== undefined) {
-		dbFindOpts.limit = parseNonNegativeIntegerClause("LIMIT", limitClauseStr);
-	}
-	if (offsetClauseStr !== undefined) {
+	if (limitClauseStr !== undefined)
+		Object.assign(dbFindOpts, parseLimitClause(limitClauseStr));
+	if (offsetClauseStr !== undefined)
 		dbFindOpts.offset = parseNonNegativeIntegerClause(
 			"OFFSET",
 			offsetClauseStr,
 		);
-	}
-	if (reverseIndex !== -1) {
-		dbFindOpts.reverse = true;
-	}
+	if (indexes.REVERSE !== -1) dbFindOpts.reverse = true;
 
 	return {
 		mainQueryPart,
@@ -250,7 +222,8 @@ function findNumericClauseIndex(
 			searchStart = keywordIndex + keyword.length;
 			continue;
 		}
-		if (!/^\d+$/.test(valuePart)) throw new Error(`Invalid ${keyword} value`);
+		if (!/^\d+(?:\s*,\s*\d+)?$/.test(valuePart))
+			throw new Error(`Invalid ${keyword} value`);
 
 		return keywordIndex;
 	}
@@ -293,17 +266,6 @@ function hasKeywordBoundary(input: string, index: number, length: number) {
 	return (!before || /\s/.test(before)) && (!after || /\s/.test(after));
 }
 
-function nextClauseIndex(
-	fallback: number,
-	currentIndex: number,
-	indexes: number[],
-) {
-	const nextIndexes = indexes.filter(
-		index => index !== -1 && index > currentIndex,
-	);
-	return nextIndexes.length ? Math.min(...nextIndexes) : fallback;
-}
-
 function parseOrderClause(orderClause: string): DbFindOpts {
 	if (/^random\(\)$/i.test(orderClause)) {
 		return {
@@ -311,18 +273,52 @@ function parseOrderClause(orderClause: string): DbFindOpts {
 		};
 	}
 
-	const match = orderClause.match(
-		new RegExp(`^(${FIELD_SRC})(?:\\s+(ASC|DESC))?$`, "i"),
-	);
-	if (!match)
+	const fields = splitOutsideQuotes(orderClause, ",")
+		.filter(Boolean)
+		.map(part => {
+			const match = part.match(
+				new RegExp(`^(${FIELD_SRC})(?:\\s+(ASC|DESC))?$`, "i"),
+			);
+			if (!match) throw new Error(`Invalid ORDER BY syntax near '${part}'`);
+			return {
+				field: normalizeFieldPath(match[1]),
+				asc: match[2]?.toUpperCase() !== "DESC",
+			};
+		});
+	if (!fields.length)
 		throw new Error(
 			`Invalid ORDER BY syntax near '${orderClause || "ORDER BY"}'`,
 		);
 
+	if (fields.length === 1)
+		return {
+			sortBy: fields[0].field,
+			sortAsc: fields[0].asc,
+		};
+
 	return {
-		sortBy: normalizeFieldPath(match[1]),
-		sortAsc: match[2]?.toUpperCase() !== "DESC",
+		sortBy: fields.map(field => ({
+			field: field.field,
+			asc: field.asc,
+		})),
 	};
+}
+
+function parseLimitClause(limitClause: string): DbFindOpts {
+	const parts = splitOutsideQuotes(limitClause, ",").filter(Boolean);
+	if (parts.length === 1)
+		return {
+			limit: parseNonNegativeIntegerClause("LIMIT", parts[0]),
+		};
+	if (parts.length === 2) {
+		const offset = parseNonNegativeIntegerClause("LIMIT", parts[0]);
+		const limit = parseNonNegativeIntegerClause("LIMIT", parts[1]);
+		return {
+			limit,
+			offset,
+		};
+	}
+	throw new Error("Invalid LIMIT value");
 }
 
 function parseNonNegativeIntegerClause(
@@ -337,10 +333,10 @@ function parseAggregateSelectClause(selectClause: string): DbFindOpts {
 	const dbFindOpts: DbFindOpts = {};
 
 	for (const part of splitSelectParts(selectClause)) {
-		const aggregateStart = part.match(/^(MIN|MAX|AVG|COUNT)\b/i);
+		const aggregateStart = part.match(/^(MIN|MAX|AVG|COUNT|SUM)\b/i);
 		const match = part.match(
 			new RegExp(
-				`^(MIN|MAX|AVG|COUNT)\\(\\s*(${FIELD_SRC})\\s*\\)(?:\\s+AS\\s+(${FIELD_SRC}))?$`,
+				`^(MIN|MAX|AVG|COUNT|SUM)\\(\\s*(${FIELD_SRC})\\s*\\)(?:\\s+AS\\s+(${FIELD_SRC}))?$`,
 				"i",
 			),
 		);
@@ -349,7 +345,12 @@ function parseAggregateSelectClause(selectClause: string): DbFindOpts {
 		}
 		if (!match) continue;
 
-		const aggregate = match[1].toLowerCase() as "min" | "max" | "avg" | "count";
+		const aggregate = match[1].toLowerCase() as
+			| "min"
+			| "max"
+			| "avg"
+			| "count"
+			| "sum";
 		const field = normalizeFieldPath(match[2]);
 		const alias = match[3]
 			? stripIdentQuotes(match[3])
@@ -424,20 +425,61 @@ function formatSelectSyntaxError(query: string) {
 	return `Invalid SELECT syntax near '${query}'`;
 }
 
-export function parseJoinClauses(joinPart: string): Record<string, string> {
-	const joinClauses: Record<string, string> = {};
+type JoinInfo = {
+	table: string;
+	alias: string;
+	conditionText: string;
+};
+
+function getJoins(joinPart: string): JoinInfo[] {
+	const joins: JoinInfo[] = [];
 	const joinRegex = new RegExp(
-		`\\s+JOIN\\s+(${COLLECTION_SRC})(?:\\s+AS\\s+)?(${COLLECTION_SRC})?\\s+ON\\s+([^\\s]+)\\s*=\\s*([^\\s]+)`,
+		`\\s+${JOIN_PREFIX}\\s+(${COLLECTION_SRC})(?:\\s+(?:AS\\s+)?(${COLLECTION_SRC}))?\\s+ON\\s+([\\s\\S]*?)(?=\\s+${JOIN_PREFIX}\\s+|$)`,
 		"gi",
 	);
 	let match: RegExpExecArray | null;
 	while ((match = joinRegex.exec(joinPart)) !== null) {
 		const table = stripIdentQuotes(match[1]);
-		const alias = match[2] ? stripIdentQuotes(match[2]) : table;
-		const condition = `${normalizeFieldPath(match[3])} = ${normalizeFieldPath(match[4])}`;
-		joinClauses[alias] = condition;
+		const aliasCandidate = match[2] ? stripIdentQuotes(match[2]) : table;
+		joins.push({
+			table,
+			alias: aliasCandidate.toUpperCase() === "ON" ? table : aliasCandidate,
+			conditionText: match[3],
+		});
+	}
+	return joins;
+}
+
+export function parseJoinClauses(joinPart: string): Record<string, string> {
+	const joinClauses: Record<string, string> = {};
+	const conditionRegex = new RegExp(
+		`(${FIELD_SRC})\\s*=\\s*(${FIELD_SRC})`,
+		"gi",
+	);
+	for (const join of getJoins(joinPart)) {
+		const conditions: string[] = [];
+		let conditionMatch: RegExpExecArray | null;
+		while (
+			(conditionMatch = conditionRegex.exec(join.conditionText)) !== null
+		) {
+			conditions.push(
+				`${normalizeFieldPath(conditionMatch[1])} = ${normalizeFieldPath(conditionMatch[2])}`,
+			);
+		}
+		if (!conditions.length)
+			throw new Error(`Invalid JOIN condition for '${join.alias}'`);
+		joinClauses[join.alias] = conditions.join(" AND ");
 	}
 	return joinClauses;
+}
+
+export function parseJoinTables(joinPart: string): Record<string, string> {
+	return Object.fromEntries(
+		getJoins(joinPart).map(join => [
+			join.alias,
+			join.table,
+		]),
+	);
 }
 
 export function parseSelectClause(
@@ -470,8 +512,22 @@ export function parseSelectClause(
 
 function hasAggregateSelect(selectClause: string) {
 	return splitSelectParts(selectClause).some(part =>
-		/^(MIN|MAX|AVG|COUNT)\(/i.test(part),
+		/^(MIN|MAX|AVG|COUNT|SUM)\(/i.test(part),
 	);
+}
+
+function parseDistinctField(columnsPart: string, collection?: string) {
+	const parts = splitOutsideQuotes(columnsPart, ",");
+	if (parts.length !== 1 || !parts[0])
+		throw new Error("DISTINCT requires a single field");
+	const token = isQuotedValue(parts[0])
+		? parts[0]
+		: splitOutsideQuotes(parts[0], " ")[0];
+	if (!token || token === "*")
+		throw new Error("DISTINCT requires a single field");
+	const field = normalizeFieldPath(token, collection);
+	if (!field) throw new Error("DISTINCT requires a single field");
+	return field;
 }
 
 function splitSelectParts(selectClause: string) {

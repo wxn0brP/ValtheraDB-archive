@@ -65,27 +65,48 @@ export class JoinToRelationsEngine {
 	public buildRelations(
 		joinClauses: JoinClause,
 		mainTable: string,
+		tableMap?: Record<string, string>,
 	): RelationTypes.Relation {
 		const relations: RelationTypes.Relation = {};
 		const knownFks = new Set(this.knownForeignKeys);
 
 		for (const [alias, condition] of Object.entries(joinClauses)) {
-			const [left, right] = condition.split(/\s*=\s*/);
-
-			const { pk, fk } = this.identifyPkFk(left, right, mainTable, knownFks);
+			let resolved:
+				| {
+						pk: string;
+						fk: string;
+				  }
+				| undefined;
+			for (const pair of condition.split(/\s+AND\s+/i)) {
+				const [left, right] = pair.split(/\s*=\s*/);
+				if (!left || !right) continue;
+				try {
+					resolved = this.identifyPkFk(left, right, mainTable, knownFks);
+					break;
+				} catch {
+					// Try the next ON equality when this pair cannot identify pk/fk.
+				}
+			}
+			if (!resolved) {
+				throw new Error(
+					`Cannot determine pk/fk from condition: "${condition}"`,
+				);
+			}
+			const { pk, fk } = resolved;
 
 			const [pkTable, pkField] = pk.split(".");
 			const [fkTable, fkField] = fk.split(".");
 
 			knownFks.add(fk);
 
-			const dbKey = this.tableDbMap?.[fkTable] || this.defaultDbKey;
+			const joinedTable = tableMap?.[fkTable] || fkTable;
+			const dbKey = this.tableDbMap?.[joinedTable] || this.defaultDbKey;
 
 			relations[alias] = {
 				type: "1n",
 				path: [
 					dbKey,
-					fkTable,
+					joinedTable,
 				],
 				pk: pkField,
 				fk: fkField,
