@@ -6,7 +6,13 @@ import logger from "../utils/logger";
 import { checkPermission } from "../utils/perm";
 import { SQLFileCreator } from "../utils/sqlFileExport";
 import sqlSplitter from "../utils/sqlFileImport";
-import { getDb, ValtheraParsers } from "./query/utils";
+import { prepareRelationQuery, runRelationQuery } from "./relation";
+import {
+	getAccessCfg,
+	getDb,
+	getParserOpts,
+	ValtheraParsers,
+} from "./query/utils";
 
 const router = new Router();
 
@@ -113,6 +119,8 @@ router.post("/import", async (req, res) => {
 	}
 
 	const { db, dir } = dbGet;
+	const accessCfg = getAccessCfg(req.body, dbName);
+	const parserOpts = getParserOpts(req.body, dbName, accessCfg);
 
 	try {
 		const parser = ValtheraParsers["sql"];
@@ -128,7 +136,7 @@ router.post("/import", async (req, res) => {
 			const queriesSQL = sqlSplitter.parse(sqlContent);
 			const jsonByCollection = new Map<string, Set<string>>();
 			queries = queriesSQL.map(querySQL => {
-				const query = parser.parse(querySQL);
+				const query = parser.parse(querySQL, parserOpts);
 				const create = querySQL.match(
 					/^CREATE TABLE (?:IF NOT EXISTS )?"?([^"\s(]+)"?\s*\(([^)]*)\)/i,
 				);
@@ -158,6 +166,19 @@ router.post("/import", async (req, res) => {
 
 		for (const query of queries) {
 			const type = query.method;
+
+			if (type === "relation-find") {
+				if (
+					!(await prepareRelationQuery(
+						req.user._id,
+						accessCfg,
+						query.relation,
+						res,
+					))
+				)
+					return;
+				continue;
+			}
 
 			if (!isKnownOp(type)) {
 				return res.status(400).json({
@@ -198,7 +219,18 @@ router.post("/import", async (req, res) => {
 		const results = [];
 		for (const [index, query] of queries.entries()) {
 			try {
-				results.push(await db[query.method](query.query));
+				if (query.method === "relation-find") {
+					const result = await runRelationQuery(
+						req.user._id,
+						accessCfg,
+						query.relation,
+						res,
+					);
+					if (result === false) return;
+					results.push(result);
+				} else {
+					results.push(await db[query.method](query.query));
+				}
 			} catch (err) {
 				logger.error(err);
 				return res.status(500).json({

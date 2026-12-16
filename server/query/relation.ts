@@ -11,7 +11,7 @@ import { deserializeRegex } from "../utils/regex";
 
 export const relationRouter = new Router();
 
-interface AccessCfg {
+export interface AccessCfg {
 	[key: string]: RemoteConfig | string;
 }
 
@@ -91,6 +91,76 @@ function checkCollections(
 		}
 	}
 	return true;
+}
+
+function relationError(res: any, msg: string): false {
+	res.status(400).json({
+		err: true,
+		msg,
+	});
+	return false;
+}
+
+/** Validate a parser-produced relation-find tuple and build its relation engine. */
+export async function prepareRelationQuery(
+	userId: Id,
+	accessCfg: AccessCfg,
+	relation: any[] | undefined,
+	res: any,
+): Promise<Relation | false> {
+	if (!Array.isArray(relation) || relation.length < 3)
+		return relationError(res, "Invalid relation query");
+	const [path, search, relations] = relation;
+	if (
+		!Array.isArray(path) ||
+		path.length !== 2 ||
+		path.some(part => typeof part !== "string")
+	)
+		return relationError(res, "Invalid relation path");
+	if (
+		search !== undefined &&
+		(search === null || typeof search !== "object" || Array.isArray(search))
+	)
+		return relationError(res, "search must be an object");
+
+	const check = checkCollections(runtime_dir, accessCfg, {
+		main: {
+			path: path as [
+				string,
+				string,
+			],
+			relations,
+		},
+	});
+	if (check !== true)
+		return relationError(
+			res,
+			"invalid accessCfg collection " + JSON.stringify(check),
+		);
+
+	return createRelation(accessCfg, userId, res);
+}
+
+export async function runRelationQuery(
+	userId: Id,
+	accessCfg: AccessCfg,
+	relation: any[] | undefined,
+	res: any,
+): Promise<any | false> {
+	const engine = await prepareRelationQuery(userId, accessCfg, relation, res);
+	if (!engine) return false;
+
+	const [path, search, relations, select, dbFindOpts] = relation!;
+	return engine.find(
+		path as [
+			string,
+			string,
+		],
+		search ?? {},
+		relations ?? {},
+		select,
+		dbFindOpts ?? {},
+	);
 }
 
 relationRouter.post("/:type", async (req, res) => {

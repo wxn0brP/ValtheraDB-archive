@@ -1,11 +1,44 @@
 import { isKnownOp } from "@wxn0brp/db-core/utils/opKind";
-import { ValtheraDbParsers } from "@wxn0brp/db-string-query";
+import { ValtheraQuery } from "@wxn0brp/db-string-query/types";
 import { RouteHandler } from "@wxn0brp/falcon-frame";
 import { runtime_dir } from "../../init/vars";
 import { isPathSafe } from "../../utils/path";
 import logger from "../../utils/logger";
 import { checkPermission } from "../../utils/perm";
-import { getDb } from "./utils";
+import { runRelationQuery } from "../relation";
+import { getAccessCfg, getDb, getParserOpts, ValtheraParsers } from "./utils";
+
+function formatSqlResult(type: string, result: any) {
+	if (type === "find" || type === "findOne" || type === "relation-find") {
+		const data = Array.isArray(result)
+			? result
+			: [
+					result,
+				];
+		const keys = Object.keys(Object.assign({}, ...data));
+		return {
+			err: false,
+			result: {
+				columns: keys,
+				rows: data.map(d => keys.map(k => d[k] || null)),
+			},
+		};
+	}
+
+	return {
+		err: false,
+		result: {
+			columns: [
+				"affected_rows",
+			],
+			rows: [
+				[
+					1,
+				],
+			],
+		},
+	};
+}
 
 export const sqlProxy: RouteHandler = async (req, res) => {
 	if (!req.body.query)
@@ -20,17 +53,38 @@ export const sqlProxy: RouteHandler = async (req, res) => {
 			msg: "db is required",
 		});
 
-	const parser = new ValtheraDbParsers.sql();
+	const parser = ValtheraParsers.sql;
+	const accessCfg = getAccessCfg(req.body, req.body.db);
+	const opts = getParserOpts(req.body, req.body.db, accessCfg);
+
+	let query: ValtheraQuery;
+	try {
+		query = parser.parse(req.body.query, opts);
+	} catch (err) {
+		return res.status(400).json({
+			err: true,
+			msg: err.message || "Invalid query",
+		});
+	}
+	if (!query)
+		return res.status(400).json({
+			err: true,
+			msg: "Invalid query",
+		});
 
 	try {
-		const query = parser.parse(req.body.query);
-		if (!query)
-			return res.status(400).json({
-				err: true,
-				msg: "Invalid query",
-			});
-
 		const type = query.method;
+
+		if (type === "relation-find") {
+			const result = await runRelationQuery(
+				req.user._id,
+				accessCfg,
+				query.relation,
+				res,
+			);
+			if (result === false) return;
+			return formatSqlResult(type, result);
+		}
 
 		if (!isKnownOp(type))
 			return res.status(400).json({
@@ -76,37 +130,9 @@ export const sqlProxy: RouteHandler = async (req, res) => {
 				msg: "invalid collection",
 			});
 
-		const result = await db[type](query);
+		const result = await db[type](query.query);
 
-		if (type === "find" || type === "findOne") {
-			const data = Array.isArray(result)
-				? result
-				: [
-						result,
-					];
-			const keys = Object.keys(Object.assign({}, ...data));
-			return {
-				err: false,
-				result: {
-					columns: keys,
-					rows: data.map(d => keys.map(k => d[k] || null)),
-				},
-			};
-		}
-
-		return {
-			err: false,
-			result: {
-				columns: [
-					"affected_rows",
-				],
-				rows: [
-					[
-						1,
-					],
-				],
-			},
-		};
+		return formatSqlResult(type, result);
 	} catch (err) {
 		logger.error(err);
 		return res.status(500).json({

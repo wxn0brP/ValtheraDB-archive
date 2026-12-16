@@ -1,5 +1,5 @@
 import { ValtheraDbParsers } from "@wxn0brp/db-string-query";
-import { ValtheraParser } from "@wxn0brp/db-string-query/types";
+import { Opts, ValtheraParser } from "@wxn0brp/db-string-query/types";
 import { dataCenter } from "../../init/initDataBases";
 
 export const ValtheraParsers: Record<string, ValtheraParser> = {};
@@ -9,6 +9,29 @@ for (const [name, parser] of Object.entries(ValtheraDbParsers)) {
 
 export function getDb(name: string) {
 	return dataCenter[name];
+}
+
+export function getAccessCfg(body: any, dbName: string): Record<string, any> {
+	if (
+		body?.accessCfg &&
+		typeof body.accessCfg === "object" &&
+		!Array.isArray(body.accessCfg)
+	)
+		return body.accessCfg;
+	return {
+		[dbName]: dbName,
+	};
+}
+
+export function getParserOpts(
+	body: any,
+	dbName: string,
+	accessCfg: Record<string, any>,
+): Opts {
+	return {
+		defaultDbKey: body?.defaultDbKey || Object.keys(accessCfg)[0] || dbName,
+		tableDbMap: body?.tableDbMap,
+	};
 }
 
 export function findMatchingString(

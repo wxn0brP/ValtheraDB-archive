@@ -5,8 +5,9 @@ import { runtime_dir } from "../../init/vars";
 import { isPathSafe } from "../../utils/path";
 import logger from "../../utils/logger";
 import { checkPermission } from "../../utils/perm";
+import { runRelationQuery } from "../relation";
 import { sqlProxy } from "./sql";
-import { getDb, getParser } from "./utils";
+import { getAccessCfg, getDb, getParser, getParserOpts } from "./utils";
 const router = new Router();
 
 router.post("/sql-proxy", sqlProxy);
@@ -38,15 +39,17 @@ router.post("/:parserType", async (req, res) => {
 		});
 
 	const { db, dir } = dbGet;
+	const accessCfg = getAccessCfg(req.body, dbName);
+	const parserOpts = getParserOpts(req.body, dbName, accessCfg);
 
 	try {
 		let query: ValtheraQuery;
 		try {
-			query = parser.parse(q);
-		} catch {
+			query = parser.parse(q, parserOpts);
+		} catch (err) {
 			return res.status(400).json({
 				err: true,
-				msg: "Invalid query.",
+				msg: err.message || "Invalid query.",
 			});
 		}
 		if (!query) {
@@ -57,6 +60,20 @@ router.post("/:parserType", async (req, res) => {
 		}
 
 		const type = query.method;
+
+		if (type === "relation-find") {
+			const result = await runRelationQuery(
+				req.user._id,
+				accessCfg,
+				query.relation,
+				res,
+			);
+			if (result === false) return;
+			return res.json({
+				err: false,
+				result,
+			});
+		}
 
 		if (!isKnownOp(type))
 			return res.status(400).json({
