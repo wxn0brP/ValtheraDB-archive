@@ -51,6 +51,15 @@ export async function benchmarkLarge(
 		),
 	);
 	results.push(
+		await bench("find-index-large", () =>
+			col.find({
+				$lt: {
+					createdAt: postData[Math.floor(COUNT / 10)].createdAt,
+				},
+			}),
+		),
+	);
+	results.push(
 		await bench("find-paginated-large", () =>
 			col.find(
 				{},
