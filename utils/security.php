@@ -92,39 +92,37 @@ function set_forbidden(string $msg): void
 
 function requireAuth(): string
 {
-    $headers = function_exists('getallheaders') ? getallheaders() : [];
+    $authHeader = null;
 
-    $authHeader =
-        $_SERVER['HTTP_AUTHORIZATION']
-        ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION']
-        ?? $headers['Authorization']
-        ?? $headers['authorization']
-        ?? null;
+    $contentType = $_SERVER['CONTENT_TYPE'] ?? '';
+    if (stripos($contentType, 'application/json') !== false) {
+        $rawInput = file_get_contents('php://input');
+        $jsonData = json_decode($rawInput, true);
+        if (is_array($jsonData) && is_string($jsonData['auth'] ?? null) && $jsonData['auth'] !== '')
+            $authHeader = $jsonData['auth'];
+    }
 
-    if (empty($authHeader)) {
-        $contentType = $_SERVER['CONTENT_TYPE'] ?? '';
-        if (stripos($contentType, 'application/json') !== false) {
-            $rawInput = file_get_contents('php://input');
-            $jsonData = json_decode($rawInput, true);
-            if (is_array($jsonData)) {
-                if (array_key_exists('query', $jsonData))
-                    $authHeader = $jsonData['auth'] ?? $jsonData['db'] ?? null;
-                else
-                    $authHeader = $jsonData['auth'] ?? null;
-            }
-        }
+    if ($authHeader === null) {
+        $headers = function_exists('getallheaders') ? getallheaders() : [];
+
+        $authHeader =
+            $_SERVER['HTTP_AUTHORIZATION']
+            ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION']
+            ?? $headers['Authorization']
+            ?? $headers['authorization']
+            ?? null;
     }
 
     if (empty($authHeader))
         set_unauthorized();
 
-    $token = null;
-
-    if (preg_match('/Bearer\s+(.+)/i', $authHeader, $matches)) {
+    if (preg_match('/^\s*bearer\s+(.+)$/i', $authHeader, $matches))
         $token = $matches[1];
-    } elseif (!empty($authHeader)) {
+    else
         $token = $authHeader;
-    }
+
+    if (str_starts_with($token, '_wolf_'))
+        $token = substr($token, strlen('_wolf_'));
 
     $tokenName = checkAuth($token);
     if ($tokenName === null)

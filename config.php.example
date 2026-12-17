@@ -16,6 +16,7 @@
 $auth = [
     'admin' => ['token' => 'admin-token-123', 'dbs' => null],
     'app' => ['token' => 'app-token-456', 'dbs' => []],
+    'wolf' => ['token' => '_wolf_shared-token', 'dbs' => null],
     'test' => ['token' => 'test-token-789', 'dbs' => ['sakila']],
 ];
 
