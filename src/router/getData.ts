@@ -1,3 +1,5 @@
+import { resolveRequestToken } from "@wxn0brp/db-server-utils/auth";
+import { RouteHandler } from "@wxn0brp/falcon-frame";
 import { logger } from "../logger";
 import { metrics } from "../metrics";
 import { Squirrel } from "../squirrel";
@@ -17,17 +19,50 @@ function inflightMap(squirrel: Squirrel) {
 }
 
 export function registerGetData(squirrel: Squirrel) {
-	if (!squirrel.config.allowCatchupServer) {
-		logger.info(
-			"SYNC",
-			"[V-SQR-16-01] Catchup server disabled, skipping getData routes",
-		);
-		return;
-	}
+	const configuredToken =
+		process.env.SQUIRREL_ADMIN_AUTH || process.env.LOG_AUTH;
+	const token = configuredToken?.startsWith("_wolf_")
+		? configuredToken.slice("_wolf_".length)
+		: configuredToken;
 
-	squirrel.app.post("/squirrel/welcome-back", (req, res) =>
-		welcomeBack(squirrel, req.body._id),
-	);
+	if (!token)
+		logger.warn(
+			"SYNC",
+			"[V-SQR-16-01] SQUIRREL_ADMIN_AUTH not set, welcome-back endpoint disabled",
+		);
+
+	const authMiddleware: RouteHandler = (req, res, next) => {
+		if (!token)
+			return res.status(401).json({
+				err: true,
+				msg: "Unauthorized",
+			});
+
+		const supplied = resolveRequestToken(req)?.token;
+
+		if (!supplied)
+			return res.status(401).json({
+				err: true,
+				msg: "Missing auth",
+			});
+
+		if (supplied !== token)
+			return res.status(401).json({
+				err: true,
+				msg: "Unauthorized",
+			});
+
+		next();
+	};
+
+	squirrel.app.post("/squirrel/welcome-back", authMiddleware, (req, res) => {
+		if (squirrel.config.allowCatchupServer === false)
+			return res.status(400).json({
+				err: true,
+				msg: "Catchup server is disabled",
+			});
+		return welcomeBack(squirrel, req.body._id);
+	});
 }
 
 export function welcomeBack(squirrel: Squirrel, _id: string) {

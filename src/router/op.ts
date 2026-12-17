@@ -1,4 +1,5 @@
 import { isValtheraError } from "@wxn0brp/db-core/errors";
+import { restoreUndefined } from "@wxn0brp/db-server-utils/query";
 import type { VQuery } from "@wxn0brp/db-core/types/query";
 import { getOpKind } from "@wxn0brp/db-core/utils/opKind";
 import { FFRequest, FFResponse } from "@wxn0brp/falcon-frame";
@@ -71,7 +72,14 @@ export function registerDbOp(squirrel: Squirrel) {
 			const startedAt = performance.now();
 			let failed = false;
 			try {
-				return await useDbOp(squirrel, req, res, getQuery(req), op(req));
+				return await useDbOp(
+					squirrel,
+					req,
+					res,
+					getQuery(req),
+					op(req),
+					(req as any).body?.undefinedPaths,
+				);
 			} catch (err) {
 				failed = true;
 				const body: Record<string, unknown> = {
@@ -111,6 +119,7 @@ export async function useDbOp(
 	res: FFResponse,
 	data: VQuery,
 	op: string,
+	undefinedPaths?: string[][],
 ): Promise<any> {
 	if (!op)
 		return res.json({
@@ -136,6 +145,8 @@ export async function useDbOp(
 			err: true,
 			msg: "Search function is not supported",
 		});
+
+	if (undefinedPaths?.length) restoreUndefined(data, undefinedPaths);
 
 	if (op === "bulkAdd") {
 		return replicationResponse(await bulkAddOp(squirrel, data as any));

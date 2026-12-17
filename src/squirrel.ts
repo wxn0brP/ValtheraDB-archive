@@ -1,4 +1,8 @@
 import { ValtheraRemote } from "@wxn0brp/db-client";
+import {
+	resolveRequestToken,
+	toWolfToken,
+} from "@wxn0brp/db-server-utils/auth";
 import type { ValtheraCompatible } from "@wxn0brp/db-core/types/valthera";
 import { Router } from "@wxn0brp/falcon-frame";
 import { logger } from "./logger";
@@ -26,6 +30,7 @@ export class Squirrel {
 		public clientProvider: SquirrelClientProvider = (host, authConfig) =>
 			new ValtheraRemote({
 				...authConfig,
+				auth: authConfig.auth ? toWolfToken(authConfig.auth) : authConfig.auth,
 				url: host,
 			}),
 	) {
@@ -117,6 +122,10 @@ export class Squirrel {
 	}
 
 	setupRoutes() {
+		const expectedAuth = this.authConfig.auth?.startsWith("_wolf_")
+			? this.authConfig.auth.slice("_wolf_".length)
+			: this.authConfig.auth;
+
 		this.app.use((req, res, next) => {
 			if (!this._ready)
 				return res.status(503).json({
@@ -126,12 +135,12 @@ export class Squirrel {
 			next();
 		});
 
+		registerGetData(this);
 		registerLogs(this);
 		registerAdmin(this);
 
 		this.app.use((req, res, next) => {
-			const { auth, db } = req.body;
-			const authHeader = req.headers.authorization;
+			const { db } = req.body;
 
 			if (!db)
 				return res.status(400).json({
@@ -139,7 +148,7 @@ export class Squirrel {
 					msg: "Missing db",
 				});
 
-			const authToken = auth || authHeader?.replace("Bearer ", "");
+			const authToken = resolveRequestToken(req)?.token;
 
 			if (!authToken)
 				return res.status(401).json({
@@ -153,7 +162,7 @@ export class Squirrel {
 					msg: "Unauthorized",
 				});
 
-			if (authToken !== this.authConfig.auth)
+			if (authToken !== expectedAuth)
 				return res.status(401).json({
 					err: true,
 					msg: "Unauthorized",
@@ -163,7 +172,6 @@ export class Squirrel {
 		});
 
 		registerDbOp(this);
-		registerGetData(this);
 		logger.info("SYSTEM", "[V-SQR-09-01] Routes registered");
 	}
 }
