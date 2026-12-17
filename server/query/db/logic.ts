@@ -1,14 +1,16 @@
-import { isValtheraError } from "@wxn0brp/db-core/errors";
 import type { AdapterCapabilities } from "@wxn0brp/db-core/types/adapter";
 import { VQuery } from "@wxn0brp/db-core/types/query";
 import { getOpKind, isKnownOp } from "@wxn0brp/db-core/utils/opKind";
-import { FFResponse } from "@wxn0brp/falcon-frame";
+import {
+	deserializeRegex,
+	restoreUndefined,
+} from "@wxn0brp/db-server-utils/query";
+import { Codes, Response } from "@wxn0brp/db-server-utils/wire";
 import { dataCenter } from "../../init/initDataBases";
 import { runtime_dir } from "../../init/vars";
 import { isPathSafe } from "../../utils/path";
 import logger from "../../utils/logger";
 import { checkAnyAccess, checkPermission } from "../../utils/perm";
-import { deserializeRegex } from "../../utils/regex";
 import { beginTx, commitTx, getSession, rollbackTx, touch } from "./tx";
 
 export interface Query {
@@ -19,107 +21,6 @@ export interface Query {
 	userId: string;
 	query: VQuery;
 	undefinedPaths?: string[][];
-}
-
-function restoreUndefined(query: VQuery, paths: string[][]) {
-	if (!Array.isArray(paths) || paths.length > 1000)
-		throw new Error("Invalid undefined paths");
-	for (const path of paths) {
-		if (
-			!Array.isArray(path) ||
-			path.length < 2 ||
-			path.length > 16 ||
-			path[0] !== "updater" ||
-			path.some(
-				part =>
-					typeof part !== "string" ||
-					!part ||
-					[
-						"__proto__",
-						"prototype",
-						"constructor",
-					].includes(part),
-			)
-		)
-			throw new Error("Invalid undefined path");
-		let target: any = query;
-		for (const part of path.slice(0, -1)) {
-			if (
-				!target ||
-				typeof target !== "object" ||
-				Array.isArray(target) ||
-				!Object.hasOwn(target, part)
-			)
-				throw new Error("Invalid undefined path");
-			target = target[part];
-		}
-		if (!target || typeof target !== "object" || Array.isArray(target))
-			throw new Error("Invalid undefined path");
-		target[path[path.length - 1]] = undefined;
-	}
-}
-
-export class Response {
-	err: boolean;
-	result: any;
-	msg: Codes | string;
-	code?: number;
-	errorCode?: string;
-	suggestion?: string;
-	context?: Record<string, unknown>;
-
-	e(msg: Codes, code: number = 400) {
-		this.err = true;
-		this.msg = msg;
-		this.code = code;
-		return this;
-	}
-
-	r(result: any) {
-		this.err = false;
-		this.result = result;
-		return this;
-	}
-
-	error(err: unknown, code: number = 500) {
-		this.err = true;
-		this.msg = (err as any)?.message ?? String(err);
-		this.code = code;
-		if (isValtheraError(err)) {
-			this.errorCode = err.code;
-			this.suggestion = err.suggestion;
-			this.context = err.context;
-		}
-		return this;
-	}
-
-	ff(res: FFResponse) {
-		const response: any = {
-			err: this.err,
-		};
-		if (this.code) res.status(this.code);
-		if (this.msg) response.msg = this.msg;
-		if (this.errorCode) response.code = this.errorCode;
-		if (this.suggestion) response.suggestion = this.suggestion;
-		if (this.context) response.context = this.context;
-		if (this.result !== undefined) response.result = this.result;
-		return res.json(response);
-	}
-}
-
-export enum Codes {
-	INVALID_DB = "Invalid data center.",
-	TYPE_REQ = "type is required",
-	INVALID_TYPE = "invalid type",
-	ACCESS_DENIED = "access denied",
-	QUERY_REQ = "query is required",
-	QUERY_REQ_OBJ = "query must be an object",
-	COLLECTION_REQ = "collection is required",
-	INVALID_COLLECTION = "invalid collection",
-	COLLECTIONS_REQ = "collections is required",
-	TRANSACTION_REQ = "transaction is required",
-	INVALID_TRANSACTION = "invalid or expired transaction",
-	COLLECTION_NOT_IN_TRANSACTION = "collection is not part of the transaction",
 }
 
 const txControl = new Set([

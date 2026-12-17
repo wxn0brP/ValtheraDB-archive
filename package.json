@@ -23,6 +23,7 @@
         "@wxn0brp/ac": "^0.1.0",
         "@wxn0brp/db": "^0.130.0",
         "@wxn0brp/db-core": "^0.13.2",
+        "@wxn0brp/db-server-utils": "^0.0.2",
         "@wxn0brp/db-storage-dir": "^0.130.1",
         "@wxn0brp/db-string-query": "^0.130.2",
         "@wxn0brp/falcon-frame": "^0.9.15",

@@ -7,7 +7,7 @@ import { runtime_dir } from "../init/vars";
 import { isPathSafe } from "../utils/path";
 import logger from "../utils/logger";
 import { checkPermission } from "../utils/perm";
-import { deserializeRegex } from "../utils/regex";
+import { deserializeRegex } from "@wxn0brp/db-server-utils/query";
 
 export const relationRouter = new Router();
 

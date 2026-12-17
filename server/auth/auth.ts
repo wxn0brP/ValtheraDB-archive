@@ -1,5 +1,6 @@
 import { AnotherCache } from "@wxn0brp/ac";
 import { Id } from "@wxn0brp/db";
+import { resolveRequestToken } from "@wxn0brp/db-server-utils/auth";
 import { FFRequest, RouteHandler } from "@wxn0brp/falcon-frame";
 import { internalDB } from "../init/initDataBases";
 import jwtManager from "../init/keys";
@@ -20,11 +21,8 @@ export const cache = new AnotherCache<Id>({
 });
 
 export const authMiddleware: RouteHandler = async (req, res, next) => {
-	let token = req.headers["authorization"];
-
-	if (!token && req.body.auth) token = req.body.auth;
-
-	if (!token) {
+	const resolved = resolveRequestToken(req);
+	if (!resolved) {
 		await auditAuth("auth_missing", undefined, "denied", {
 			ip: getClientIp(req),
 		});
@@ -34,7 +32,7 @@ export const authMiddleware: RouteHandler = async (req, res, next) => {
 		});
 	}
 
-	if (token.includes(" ")) token = token.split(" ")[1];
+	const { token, wolf } = resolved;
 
 	if (cache.has(token)) {
 		const u = cache.get(token);
@@ -45,8 +43,7 @@ export const authMiddleware: RouteHandler = async (req, res, next) => {
 	}
 
 	try {
-		if (token.startsWith("_wolf_")) {
-			token = token.replace("_wolf_", "");
+		if (wolf) {
 			const tokenD = await internalDB.wolf.findOne({
 				token,
 			});

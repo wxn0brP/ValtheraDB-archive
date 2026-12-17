@@ -1,15 +1,8 @@
-import { FFRequest, RouteHandler, Router } from "@wxn0brp/falcon-frame";
+import { getQuery } from "@wxn0brp/db-server-utils/query";
+import { RouteHandler, Router } from "@wxn0brp/falcon-frame";
 import { dbLogic } from "./logic";
 
 const router = new Router();
-
-function getQuery(req: FFRequest) {
-	const { query, params } = req.body;
-	if (query) return query;
-	if (params) return {};
-	const data = Array.isArray(params) ? params[0] : params;
-	return data || {};
-}
 
 router.post("/:type", async (req, res) => {
 	const result = await dbLogic({
