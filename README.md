@@ -77,6 +77,22 @@ Collection operations (`getCollections`, `capabilities`, `ensureCollection`, `re
 | `removeCollection` | Removes the collection from all servers |
 | `issetCollection` | Returns `true` if the collection exists on any server |
 
+### Migration and rebalance
+
+Data is not migrated between epochs by default. Set `SQUIRREL_MIGRATION_ENABLED=true` to opt in. Rebalance resolves every document with the newest epoch, copies it to the owning server (or to the whole replica set when replication is enabled) and removes it from servers that no longer own it. Internal `__squirrel*` collections are never migrated.
+
+Normally `getServerForId()` picks the epoch from the timestamp embedded in `_id`, so an old document keeps its old routing forever. With migration enabled this would send reads to the old node after the document was moved. `SQUIRREL_MIGRATION_ROUTE_LATEST=true` (the default when migration is on) makes routing use the newest epoch for every id instead, which keeps it consistent with the migrated placement. Set it to `false` only if you keep the old copies by setting `SQUIRREL_MIGRATION_DELETE_SOURCE=false`.
+
+`SQUIRREL_MIGRATION_MODE` controls when it runs: `manual` only on request, `on-epoch-change` after a new epoch is created, `on-startup` after initial sync. With `SQUIRREL_MIGRATION_DELETE_SOURCE=false` the old copies are kept, which makes the operation additive and lets you verify the result before cleaning up.
+
+Manual runs use the admin endpoint:
+
+```
+POST /squirrel/rebalance
+```
+
+The body may contain `dryRun`, `deleteSource` and `collections`. The response reports `scanned`, `moved`, `copied`, `removed`, `skipped` and `errors`. A dry run returns the same plan without writing anything.
+
 ## Configuration
 
 | Variable | Required | Default | Description |
@@ -107,6 +123,11 @@ Collection operations (`getCollections`, `capabilities`, `ensureCollection`, `re
 | `SQUIRREL_FORWARD_MODE` | No | `false` | Proxy to the target node instead of returning `307` |
 | `SQUIRREL_FORWARD_TIMEOUT` | No | `5000` | Forwarded call timeout in milliseconds |
 | `SQUIRREL_ADMIN_AUTH` | No | `LOG_AUTH` | Admin token for admin and metrics endpoints |
+| `SQUIRREL_MIGRATION_ENABLED` | No | `false` | Enable document migration between epochs |
+| `SQUIRREL_MIGRATION_MODE` | No | `manual` | `manual`, `on-epoch-change` or `on-startup` |
+| `SQUIRREL_MIGRATION_DELETE_SOURCE` | No | `true` | Remove documents from servers that no longer own them |
+| `SQUIRREL_MIGRATION_ROUTE_LATEST` | No | `true` | With migration on, resolve every id against the newest epoch |
+| `SQUIRREL_MIGRATION_COLLECTIONS` | No | all except `__squirrel*` | Comma-separated collection whitelist |
 | `LOG_LEVEL` | No | `info` | Base log level (`debug`, `info`, `warn`, `error`) |
 | `LOG_LEVEL_FILE` | No | `LOG_LEVEL` | File log level |
 | `LOG_FILE` | No | - | Log file path (disabled if not set) |

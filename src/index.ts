@@ -31,6 +31,15 @@ const parsedQuorumMode =
 if (quorumMode && !parsedQuorumMode)
 	logger.warn("SYSTEM", "Invalid SQUIRREL_QUORUM_MODE:", quorumMode);
 
+const migrationMode = process.env.SQUIRREL_MIGRATION_MODE;
+const validMigrationModes = ["manual", "on-epoch-change", "on-startup"];
+const parsedMigrationMode =
+	migrationMode && validMigrationModes.includes(migrationMode)
+		? (migrationMode as "manual" | "on-epoch-change" | "on-startup")
+		: undefined;
+if (migrationMode && !parsedMigrationMode)
+	logger.warn("SYSTEM", "Invalid SQUIRREL_MIGRATION_MODE:", migrationMode);
+
 const app = new FalconFrame();
 app.setOrigin("*");
 app.l(14415);
@@ -69,6 +78,17 @@ const squirrel = new Squirrel(
 		clientTimeout: num("SQUIRREL_CLIENT_TIMEOUT"),
 		forwardMode: process.env.SQUIRREL_FORWARD_MODE === "true",
 		forwardTimeout: num("SQUIRREL_FORWARD_TIMEOUT"),
+		migrationEnabled: process.env.SQUIRREL_MIGRATION_ENABLED === "true",
+		migrationMode: parsedMigrationMode,
+		migrationDeleteSource:
+			process.env.SQUIRREL_MIGRATION_DELETE_SOURCE !== "false",
+		migrationRouteToLatestEpoch:
+			process.env.SQUIRREL_MIGRATION_ROUTE_LATEST !== "false",
+		migrationCollections: process.env.SQUIRREL_MIGRATION_COLLECTIONS
+			? process.env.SQUIRREL_MIGRATION_COLLECTIONS.split(",")
+					.map(item => item.trim())
+					.filter(Boolean)
+			: undefined,
 	},
 );
 

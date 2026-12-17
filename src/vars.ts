@@ -39,4 +39,8 @@ export const DEFAULTS = {
 	clientRetryMaxDelay: 1000,
 	clientTimeout: 5000,
 	forwardTimeout: 5000,
+	migrationEnabled: false,
+	migrationMode: "manual" as const,
+	migrationDeleteSource: true,
+	migrationRouteToLatestEpoch: true,
 };

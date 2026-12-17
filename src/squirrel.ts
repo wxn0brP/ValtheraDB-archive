@@ -6,12 +6,14 @@ import {
 import type { ValtheraCompatible } from "@wxn0brp/db-core/types/valthera";
 import { Router } from "@wxn0brp/falcon-frame";
 import { logger } from "./logger";
+import { rebalance, RebalanceOptions } from "./migration";
 import { registerAdmin } from "./router/admin";
 import { registerGetData, welcomeBack } from "./router/getData";
 import { registerLogs } from "./router/logs";
 import { registerDbOp } from "./router/op";
 import { TopologyManager } from "./topology";
 import { AuthConfig, SquirrelConfig } from "./types";
+import { DEFAULTS } from "./vars";
 
 export type SquirrelClientProvider = (
 	host: string,
@@ -87,6 +89,18 @@ export class Squirrel {
 		if (this.config.autoSyncOnStartup) {
 			await this.syncUpServers();
 		}
+
+		if (
+			this.config.migrationEnabled &&
+			(this.config.migrationMode ?? DEFAULTS.migrationMode) === "on-startup"
+		) {
+			logger.info("MIGRATION", "[V-SQR-18-03] Startup rebalance");
+			await this.rebalance().catch(err => logger.error("MIGRATION", err));
+		}
+	}
+
+	rebalance(options?: RebalanceOptions) {
+		return rebalance(this, options);
 	}
 
 	async syncUpServers() {

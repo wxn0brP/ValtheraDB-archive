@@ -46,7 +46,14 @@ export interface SquirrelConfig {
 	clientTimeout?: number;
 	forwardMode?: boolean;
 	forwardTimeout?: number;
+	migrationEnabled?: boolean;
+	migrationMode?: MigrationMode;
+	migrationDeleteSource?: boolean;
+	migrationRouteToLatestEpoch?: boolean;
+	migrationCollections?: string[];
 }
+
+export type MigrationMode = "manual" | "on-epoch-change" | "on-startup";
 
 export interface ServerEpochInfo {
 	server: ServerInfo;

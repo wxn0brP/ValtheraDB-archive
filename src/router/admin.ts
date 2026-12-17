@@ -77,6 +77,31 @@ export function registerAdmin(squirrel: Squirrel) {
 		};
 	});
 
+	squirrel.app.post(
+		"/squirrel/rebalance",
+		authMiddleware,
+		async (req: any, res: any) => {
+			if (!squirrel.config.migrationEnabled)
+				return res.status(400).json({
+					err: true,
+					msg: "Migration is disabled",
+				});
+
+			const body = req.body ?? {};
+			const result = await squirrel.rebalance({
+				dryRun: body.dryRun === true,
+				deleteSource: body.deleteSource !== false,
+				collections: Array.isArray(body.collections)
+					? body.collections
+					: undefined,
+			});
+			return {
+				err: false,
+				...result,
+			};
+		},
+	);
+
 	squirrel.app.get("/squirrel/catchup", authMiddleware, async (req: any) => {
 		const to = req.query?.to;
 		const rows: any[] = await fullScanReq(

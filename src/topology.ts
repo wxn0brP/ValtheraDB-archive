@@ -181,8 +181,30 @@ export class TopologyManager {
 		}
 	}
 
+	ownerInEpoch(id: string, epoch: Epoch): string | null {
+		if (!epoch || epoch.serverIds.length === 0) return null;
+		const idx = this.indexOfInEpoch(id, epoch);
+		return idx < 0 ? null : epoch.serverIds[idx];
+	}
+
+	indexOfInEpoch(id: string, epoch: Epoch): number {
+		if (!epoch || epoch.serverIds.length === 0) return -1;
+		const vnodes = epoch.vnodes ?? 0;
+		if (vnodes > 0) {
+			const owner = ringOwner(this._ringFor(epoch), id);
+			return epoch.serverIds.indexOf(owner);
+		}
+		return this._hash(id) % epoch.serverIds.length;
+	}
+
 	getServerForId(id: string): ServerEpochInfo {
-		const epoch = this.getEpoch(convertIdToUnix(id));
+		const useLatestEpoch =
+			this.squirrel.config.migrationEnabled &&
+			(this.squirrel.config.migrationRouteToLatestEpoch ??
+				DEFAULTS.migrationRouteToLatestEpoch);
+		const epoch = useLatestEpoch
+			? (this.epochs.at(-1) ?? null)
+			: this.getEpoch(convertIdToUnix(id));
 		if (!epoch || epoch.serverIds.length === 0) {
 			logger.warn(
 				"TOPOLOGY",
@@ -377,5 +399,15 @@ export class TopologyManager {
 			"servers:",
 			newEpoch.serverIds.length,
 		);
+
+		if (
+			this.squirrel.config.migrationEnabled &&
+			(this.squirrel.config.migrationMode ?? DEFAULTS.migrationMode) ===
+				"on-epoch-change"
+		) {
+			void this.squirrel.rebalance().catch(err =>
+				logger.error("MIGRATION", "[V-SQR-18-04] Epoch rebalance failed", err),
+			);
+		}
 	}
 }

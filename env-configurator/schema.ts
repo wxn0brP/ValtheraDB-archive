@@ -263,6 +263,61 @@ export const ENV_SECTIONS: EnvSection[] = [
 		],
 	},
 	{
+		id: "migration",
+		title: "Migration and rebalance",
+		description:
+			"Opt-in document movement between epochs. With migration enabled, every id is routed against the newest epoch so reads follow the migrated data.",
+		fields: [
+			{
+				key: "SQUIRREL_MIGRATION_ENABLED",
+				type: "bool",
+				description: "Enable document migration between epochs",
+				default: "false",
+			},
+			{
+				key: "SQUIRREL_MIGRATION_MODE",
+				type: "select",
+				description: "When a rebalance is triggered",
+				default: "manual",
+				options: [
+					{
+						value: "manual",
+						label: "manual (admin endpoint only)",
+					},
+					{
+						value: "on-epoch-change",
+						label: "on-epoch-change",
+					},
+					{
+						value: "on-startup",
+						label: "on-startup",
+					},
+				],
+			},
+			{
+				key: "SQUIRREL_MIGRATION_ROUTE_LATEST",
+				type: "bool",
+				description:
+					"Route every id against the newest epoch while migration is on",
+				default: "true",
+			},
+			{
+				key: "SQUIRREL_MIGRATION_DELETE_SOURCE",
+				type: "bool",
+				description:
+					"Remove documents from servers that no longer own them",
+				default: "true",
+			},
+			{
+				key: "SQUIRREL_MIGRATION_COLLECTIONS",
+				type: "text",
+				description:
+					"Comma-separated collection whitelist; empty means all except __squirrel*",
+				placeholder: "users,orders",
+			},
+		],
+	},
+	{
 		id: "client",
 		title: "Client and forwarding",
 		fields: [
