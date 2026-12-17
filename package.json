@@ -20,10 +20,11 @@
     "type": "module",
     "dependencies": {
         "@wxn0brp/db": "^0.130.0",
-        "@wxn0brp/db-core": "^0.13.0",
-        "@wxn0brp/db-storage-dir": "^0.130.0",
+        "@wxn0brp/db-core": "^0.13.2",
+        "@wxn0brp/db-storage-dir": "^0.130.1",
         "@wxn0brp/db-storage-git": "^0.130.0",
-        "@wxn0brp/falcon-frame": "^0.9.11",
+        "@wxn0brp/db-server-utils": "^0.0.2",
+        "@wxn0brp/falcon-frame": "^0.9.15",
         "@wxn0brp/falcon-frame-plugin": "^0.0.7"
     },
     "devDependencies": {

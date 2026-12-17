@@ -1,3 +1,4 @@
+import { resolveRequestToken } from "@wxn0brp/db-server-utils/auth";
 import { RouteHandler } from "@wxn0brp/falcon-frame";
 import { timingSafeEqual } from "crypto";
 import { wolfToken } from "./vars";
@@ -10,11 +11,9 @@ function safeCompare(a: string, b: string) {
 }
 
 export const authMiddleware: RouteHandler = async (req, res, next) => {
-	let token = req.headers["authorization"];
+	const resolved = resolveRequestToken(req);
 
-	if (!token && req.body.auth) token = req.body.auth;
-
-	if (!token) {
+	if (!resolved) {
 		console.warn(
 			`[AUTH] Failed: no token provided from ${req.ip || "unknown"}`,
 		);
@@ -24,11 +23,7 @@ export const authMiddleware: RouteHandler = async (req, res, next) => {
 		});
 	}
 
-	if (token.includes(" ")) token = token.split(" ")[1];
-
-	const provided = token.replace("_wolf_", "");
-
-	if (!wolfToken || !safeCompare(provided, wolfToken)) {
+	if (!wolfToken || !safeCompare(resolved.token, wolfToken)) {
 		console.warn(`[AUTH] Failed: invalid token from ${req.ip || "unknown"}`);
 		return res.status(401).json({
 			err: true,

@@ -1,72 +1,19 @@
 import type { ValtheraClass } from "@wxn0brp/db-core/db/valthera";
-import { isValtheraError } from "@wxn0brp/db-core/errors";
 import { VQuery } from "@wxn0brp/db-core/types/query";
 import { getOpKind, isKnownOp } from "@wxn0brp/db-core/utils/opKind";
-import { FFResponse, Router } from "@wxn0brp/falcon-frame";
+import {
+	deserializeRegex,
+	restoreUndefined,
+} from "@wxn0brp/db-server-utils/query";
+import { Codes, Response } from "@wxn0brp/db-server-utils/wire";
+import { Router } from "@wxn0brp/falcon-frame";
 import { isAbsolute, resolve, sep } from "path";
 import { gitDir } from "./vars";
 
 export interface Query {
 	type: string;
 	query: VQuery;
-}
-
-export class Response {
-	err: boolean = false;
-	result: any;
-	msg: string = "";
-	code?: number;
-	errorCode?: string;
-	suggestion?: string;
-	context?: Record<string, unknown>;
-
-	e(msg: string, code: number = 400) {
-		this.err = true;
-		this.msg = msg;
-		this.code = code;
-		return this;
-	}
-
-	error(err: unknown, code: number = 500) {
-		this.err = true;
-		this.msg = (err as any)?.message ?? String(err);
-		this.code = code;
-		if (isValtheraError(err)) {
-			this.errorCode = err.code;
-			this.suggestion = err.suggestion;
-			this.context = err.context;
-		}
-		return this;
-	}
-
-	r(result: any) {
-		this.err = false;
-		this.result = result;
-		return this;
-	}
-
-	ff(res: FFResponse) {
-		const response: any = {
-			err: this.err,
-		};
-		if (this.code) res.status(this.code);
-		if (this.msg) response.msg = this.msg;
-		if (this.result !== undefined) response.result = this.result;
-		if (this.errorCode) response.code = this.errorCode;
-		if (this.suggestion) response.suggestion = this.suggestion;
-		if (this.context) response.context = this.context;
-		return res.json(response);
-	}
-}
-
-export enum Codes {
-	TYPE_REQ = "type is required",
-	INVALID_TYPE = "invalid type",
-	ACCESS_DENIED = "access denied",
-	QUERY_REQ = "query is required",
-	QUERY_REQ_OBJ = "query must be an object",
-	COLLECTION_REQ = "collection is required",
-	INVALID_COLLECTION = "invalid collection",
+	undefinedPaths?: string[][];
 }
 
 const dbRoot = resolve(gitDir);
@@ -87,7 +34,7 @@ export function createDbRouter(db: ValtheraClass) {
 	const router = new Router();
 
 	async function dbLogic(serverQuery: Query): Promise<Response> {
-		const { type, query } = serverQuery;
+		const { type, query, undefinedPaths } = serverQuery;
 		const res = new Response();
 
 		if (!type) return res.e(Codes.TYPE_REQ);
@@ -115,19 +62,27 @@ export function createDbRouter(db: ValtheraClass) {
 
 			if (!isPathSafe(query.collection)) return res.e(Codes.INVALID_COLLECTION);
 
+			const parsedQuery = query.search
+				? {
+						...query,
+						search: deserializeRegex(query.search),
+					}
+				: query;
+			if (undefinedPaths?.length) restoreUndefined(parsedQuery, undefinedPaths);
+
 			console.log(`[OP] ${type} ${query.collection}`);
 
 			if (getOpKind(type) === "collection") {
-				const result = await db[type](query.collection);
+				const result = await db[type](parsedQuery.collection);
 				return res.r(result);
 			}
 
 			if (getOpKind(type) === "index") {
-				const result = await db.execute(type as any, query);
+				const result = await db.execute(type as any, parsedQuery);
 				return res.r(result);
 			}
 
-			const result = await db[type](query);
+			const result = await db[type](parsedQuery);
 			return res.r(result);
 		} catch (err: any) {
 			console.error(`[DB] ${type} failed: ${err.message}`);
@@ -139,6 +94,7 @@ export function createDbRouter(db: ValtheraClass) {
 		const result = await dbLogic({
 			type: req.params.type,
 			query: req.body.query,
+			undefinedPaths: req.body.undefinedPaths,
 		});
 		result.ff(res);
 	});
@@ -151,6 +107,7 @@ export function createDbRouter(db: ValtheraClass) {
 				collection,
 				...req.body.query,
 			},
+			undefinedPaths: req.body.undefinedPaths,
 		});
 		result.ff(res);
 	});
@@ -161,6 +118,7 @@ export function createDbRouter(db: ValtheraClass) {
 			const result = await dbLogic({
 				type: req.body.op,
 				query: req.body.query,
+				undefinedPaths: req.body.undefinedPaths,
 			});
 			result.ff(res);
 		},
