@@ -2,6 +2,7 @@
 
 import { ValtheraClass } from "@wxn0brp/db-core";
 import { existsSync } from "fs";
+import { pathToFileURL } from "node:url";
 import { basename, dirname, resolve } from "path";
 import { benchmarkLarge } from "../large";
 import { type BenchResult } from "../run";
@@ -33,7 +34,7 @@ const adapterName =
 		? pathParts[valtheraE2eIndex - 1]
 		: basename(dirname(adapterPath));
 
-const adapterModule = await import(adapterPath);
+const adapterModule = await import(pathToFileURL(adapterPath).href);
 const adapterFactory = adapterModule.default;
 
 if (typeof adapterFactory !== "function") {

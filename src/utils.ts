@@ -1,5 +1,6 @@
 import { AdapterBaseInterface } from "@wxn0brp/db-core/types/adapter";
 import { existsSync, readFileSync, writeFileSync } from "fs";
+import { pathToFileURL } from "node:url";
 import { resolve } from "path";
 import { type BenchResult } from "./run";
 
@@ -22,7 +23,7 @@ export async function loadCustomSetup(
 
 	if (existsSync(setupPath)) {
 		console.log(`-> Using custom setup for ${adapterName}`);
-		const mod = await import(setupPath);
+		const mod = await import(pathToFileURL(setupPath).href);
 
 		if (typeof mod.init === "function") {
 			await mod.init(adapter);
