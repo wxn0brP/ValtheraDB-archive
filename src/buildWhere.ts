@@ -1,5 +1,5 @@
 import { QueryValidationError } from "@wxn0brp/db-core/errors";
-import { hasFieldsAdvanced } from "@wxn0brp/db-core/utils/hasFieldsAdvanced";
+import { compileSearch } from "@wxn0brp/db-core/utils/compileSearch";
 import { PUSHABLE_OPS } from "./const";
 import { AffinityMap } from "./types";
 import { qid, toSqlValue } from "./utils";
@@ -65,11 +65,10 @@ export function buildWhere(search: any, affinities: AffinityMap): WhereResult {
 
 	for (const [key, value] of Object.entries(flatFields)) {
 		if (typeof value === "object" && value !== null && !Array.isArray(value)) {
-			postFilters.push(row =>
-				hasFieldsAdvanced(row, {
-					[key]: value,
-				} as any),
-			);
+			const matches = compileSearch({
+				[key]: value,
+			} as any);
+			postFilters.push(matches);
 		} else if (value === undefined) {
 			postFilters.push(() => false);
 		} else {
@@ -82,7 +81,7 @@ export function buildWhere(search: any, affinities: AffinityMap): WhereResult {
 		const subsetSearch = {
 			$subset: $fields["$subset"],
 		};
-		postFilters.push(row => hasFieldsAdvanced(row, subsetSearch as any));
+		postFilters.push(compileSearch(subsetSearch as any));
 		delete $fields["$subset"];
 	}
 
@@ -102,7 +101,8 @@ export function buildWhere(search: any, affinities: AffinityMap): WhereResult {
 			clauses.push(`COALESCE(NOT (${notResult.sql}), 1)`);
 			allValues.push(...notResult.values);
 		} else {
-			postFilters.push(row => !hasFieldsAdvanced(row, innerSearch));
+			const matches = compileSearch(innerSearch);
+			postFilters.push(row => !matches(row));
 		}
 		delete $fields["$not"];
 	}
@@ -171,8 +171,8 @@ export function buildWhere(search: any, affinities: AffinityMap): WhereResult {
 			}
 
 			if (!pushed) {
-				postFilters.push(row =>
-					hasFieldsAdvanced(row, {
+				postFilters.push(
+					compileSearch({
 						[opKey]: {
 							[field]: value,
 						},
@@ -273,10 +273,9 @@ function buildOr(conditions: any[], affinities: AffinityMap): WhereResult {
 	return {
 		sql: "",
 		values: [],
-		postFilter: row =>
-			hasFieldsAdvanced(row, {
-				$or: conditions,
-			} as any),
+		postFilter: compileSearch({
+			$or: conditions,
+		} as any),
 		unhandledOps,
 	};
 }
