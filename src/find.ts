@@ -1,6 +1,6 @@
 import { VQueryT } from "@wxn0brp/db-core/types/query";
 import { findUtil } from "@wxn0brp/db-core/utils/findUtil";
-import { hasFieldsAdvanced } from "@wxn0brp/db-core/utils/hasFieldsAdvanced";
+import { resolveCompiledSearch } from "@wxn0brp/db-core/utils/compileQuery";
 import { MongoDbAdapter } from "./adapter";
 import { cleanDocs, needsJsFallback, translateQuery } from "./utils";
 import { nativeAggregate } from "./utils/aggregate";
@@ -68,10 +68,9 @@ export async function find(mongo: MongoDbAdapter, query: VQueryT.Find) {
 	}
 
 	if (needsJsFallback(search)) {
+		const matches = resolveCompiledSearch(query);
 		const all = await coll.find({}, opts).toArray();
-		const allData = cleanDocs(all).filter((d: any) =>
-			hasFieldsAdvanced(d, search),
-		);
+		const allData = cleanDocs(all).filter((d: any) => matches(d));
 		const results = await findUtil(query, allData, [
 			"",
 		]);
@@ -97,8 +96,9 @@ export async function findOne(mongo: MongoDbAdapter, query: VQueryT.FindOne) {
 		: {};
 
 	if (needsJsFallback(search)) {
+		const matches = resolveCompiledSearch(query);
 		const all = await coll.find({}, opts).toArray();
-		const found = cleanDocs(all).find((d: any) => hasFieldsAdvanced(d, search));
+		const found = cleanDocs(all).find((d: any) => matches(d));
 		return mongo._applyFindOpts(found ?? null, findOpts);
 	}
 

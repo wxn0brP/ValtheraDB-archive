@@ -26,6 +26,7 @@ import { needsJsFallback, translateQuery } from "./utils";
 import { version } from "./version";
 
 export class MongoDbAdapter extends AdapterBase {
+	_inited = false;
 	_client: MongoClient;
 	_db: Db;
 	_session: ClientSession | null = null;

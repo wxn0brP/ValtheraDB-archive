@@ -13,7 +13,7 @@ export async function remove(mongo: MongoDbAdapter, query: VQueryT.Remove) {
 			}
 		: {};
 
-	const { filter, allData } = await resolveSearch(search, coll, opts);
+	const { filter, allData } = await resolveSearch(search, coll, opts, query);
 
 	if (allData !== null) {
 		for (const doc of allData) {
@@ -41,7 +41,7 @@ export async function removeOne(mongo: MongoDbAdapter, query: VQueryT.Remove) {
 			}
 		: {};
 
-	const { filter, allData } = await resolveSearch(search, coll, opts);
+	const { filter, allData } = await resolveSearch(search, coll, opts, query);
 
 	if (allData !== null) {
 		const doc = allData[0] ?? null;

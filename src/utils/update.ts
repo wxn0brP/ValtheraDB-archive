@@ -1,7 +1,9 @@
 import { QueryValidationError } from "@wxn0brp/db-core/errors";
-import { hasFieldsAdvanced } from "@wxn0brp/db-core/utils/hasFieldsAdvanced";
+import {
+	resolveCompiledSearch,
+	resolveCompiledUpdater,
+} from "@wxn0brp/db-core/utils/compileQuery";
 import { isUnsafeKey } from "@wxn0brp/db-core/utils/security";
-import { updateObjectAdvanced } from "@wxn0brp/db-core/utils/updateOperators";
 import { Collection } from "mongodb";
 import { cleanDocs, needsJsFallback, translateQuery } from ".";
 
@@ -30,8 +32,13 @@ export function needsJsUpdater(updater: any): boolean {
 	return Object.keys(updater).some(key => JS_UPDATE_OPS.has(key.toLowerCase()));
 }
 
-export function applyJsUpdater(doc: Record<string, any>, updater: any) {
-	updateObjectAdvanced(doc, updater);
+export function applyJsUpdater(
+	doc: Record<string, any>,
+	updater: any,
+	config?: { updater?: any; compiledUpdater?: (obj: any) => void },
+) {
+	const apply = resolveCompiledUpdater(config ?? { updater });
+	apply(doc);
 	return doc;
 }
 
@@ -263,14 +270,14 @@ export async function resolveSearch(
 	search: any,
 	coll: Collection,
 	opts: any = {},
+	config?: { search?: any; compiledSearch?: (obj: any) => boolean },
 ) {
 	const mongoQuery = translateQuery(search);
 
 	if (needsJsFallback(search)) {
+		const matches = resolveCompiledSearch(config ?? { search });
 		const all = await coll.find({}, opts).toArray();
-		const allData = cleanDocs(all).filter((d: any) =>
-			hasFieldsAdvanced(d, search),
-		);
+		const allData = cleanDocs(all).filter((d: any) => matches(d));
 		return {
 			filter: null,
 			allData,

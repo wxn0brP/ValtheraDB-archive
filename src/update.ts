@@ -21,7 +21,7 @@ export async function update(mongo: MongoDbAdapter, query: VQueryT.Update) {
 			}
 		: {};
 
-	const { filter, allData } = await resolveSearch(search, coll, opts);
+	const { filter, allData } = await resolveSearch(search, coll, opts, query);
 
 	if (needsJsUpdater(updater)) {
 		const docs =
@@ -29,7 +29,7 @@ export async function update(mongo: MongoDbAdapter, query: VQueryT.Update) {
 				? allData
 				: cleanDocs(await coll.find(filter!, opts).toArray());
 		for (const doc of docs) {
-			applyJsUpdater(doc, updater);
+			applyJsUpdater(doc, updater, query);
 			await coll.replaceOne(
 				{
 					_id: doc._id,
@@ -81,7 +81,7 @@ export async function updateOne(mongo: MongoDbAdapter, query: VQueryT.Update) {
 			}
 		: {};
 
-	const { filter, allData } = await resolveSearch(search, coll, opts);
+	const { filter, allData } = await resolveSearch(search, coll, opts, query);
 
 	if (needsJsUpdater(updater)) {
 		const doc =
@@ -89,7 +89,7 @@ export async function updateOne(mongo: MongoDbAdapter, query: VQueryT.Update) {
 				? (allData[0] ?? null)
 				: await coll.findOne(filter, opts);
 		if (!doc) return null;
-		applyJsUpdater(doc, updater);
+		applyJsUpdater(doc, updater, query);
 		await coll.replaceOne(
 			{
 				_id: doc._id,
