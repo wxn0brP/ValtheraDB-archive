@@ -13,7 +13,8 @@ export function parseRemote(remote: string | RemoteConfig): Remote {
 	if (!isString) {
 		url.username = remote.name || url.username;
 		url.password = remote.auth || url.password;
-		Object.assign(url.searchParams, remote.query || {});
+		for (const [key, value] of Object.entries(remote.query || {}))
+			url.searchParams.append(key, value);
 		if (remote.headers) parsed.headers = remote.headers;
 		if (remote.fetch) parsed.fetch = remote.fetch;
 		if (remote.body) parsed.body = remote.body;
