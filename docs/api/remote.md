@@ -22,6 +22,12 @@ Supported operations: all CRUD and collection operations (`add`, `bulkAdd`, `fin
 
 **Note:** `createIndex()` and `removeIndex()` are no-ops on the remote client. Index creation is not forwarded to the server.
 
+## Adapter-over-Remote
+
+`RemoteActionsBase` from `@wxn0brp/db-client` implements the adapter interface by forwarding operations to a ValtheraDB server over the same HTTP transport. It covers collection management, CRUD, `capabilities()` (fetched during `init()`), and transaction control (`beginTransaction`, `commitTransaction`, `rollbackTransaction`). It can be passed to `new ValtheraClass({ adapter: new RemoteActionsBase(...) })` when an adapter-shaped remote backend is needed.
+
+The package also exports `DYNAMIC`, so `@wxn0brp/db-resolver` can load the remote adapter by package name.
+
 ### Example Usage
 
 ```javascript

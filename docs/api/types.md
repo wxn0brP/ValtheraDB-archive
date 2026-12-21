@@ -123,7 +123,7 @@ The validated shape and the strict type shape are independent. A loose query can
 ## Notes
 
 - Strict mode checks field names and value types only. It does not change query semantics.
-- In `VQueryT` query objects, payload fields use `NoInfer`, so `T` comes from the query generic rather than from `search`, `updater`, or `data`.
+- In `VQueryT` query objects, `search`, `updater`, `add_arg` and `ToggleOne.data` use `NoInfer`, so `T` comes from the query generic rather than from those payloads. `Add.data` and `BulkAdd.datas` are not wrapped in `NoInfer`.
 - Helpers are exported from `@wxn0brp/db-core/types/utils`: `WithId`, `FieldsOf`, `Leaf`, `NestedValue`, `DeepPartial`, `KeysMatching`, `PartialOfType`, and `PartialPickMatching`.
 - `TypedValthera`, `TypedCollections`, and `DocOf` from `@wxn0brp/db-core/types/typed` are the building blocks for adapter factories. `DocOf` accepts either a document type or an array of documents.
 - `validateQuery`, `validateSearch`, and `validateUpdater` are available from `@wxn0brp/db-core/utils/validateQuery` for adapters and tooling that bypass `ValtheraClass.execute()`.

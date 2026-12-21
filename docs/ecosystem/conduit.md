@@ -24,7 +24,8 @@ with conduit.ValtheraConduit("./vendor/vdb", auto_download=True) as c:
 ## Protocol Summary
 
 - 12-byte LE header: frameType (u32) + dbNameLength (u32) + payloadLength (u32)
-- Frame types: INIT_DB, EXECUTE_JSON, CLOSE_DB, LIST_DBS, PING, SHUTDOWN
+- Frame types (inbound): INIT_DB, EXECUTE_JSON, CLOSE_DB, LIST_DBS, PING, SHUTDOWN
+- Frame types (outbound): READY, RESULT, ERROR, EVENT, PONG
 - Max payload: 64MB, Max DB name: 4096 bytes
 
 -> [Full Protocol Docs](https://github.com/wxn0brP/ValtheraDB-conduit#protocol) | 

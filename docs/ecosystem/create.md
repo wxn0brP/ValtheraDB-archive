@@ -8,7 +8,7 @@
 bun create @wxn0brp/db-adapter
 ```
 
-Without flags it opens a small TUI. Passing `-` and `-n` skips the wizard:
+Without flags it opens a small TUI. Passing `-v` and `-n` skips the wizard:
 
 ```bash
 bunx @wxn0brp/create-db-adapter -v a -n csv

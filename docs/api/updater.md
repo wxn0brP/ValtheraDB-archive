@@ -1,5 +1,7 @@
 # Predefined Update Options Quick Reference
 
+Operator names are case-insensitive (`$push` and `$Push` are equivalent). Keys without a `$` prefix are treated as `$set`.
+
 ## Arrays
 
 ### `$push`
@@ -270,6 +272,8 @@ Deeply merges nested objects, adding or updating properties recursively.
     }
 }
 ```
+
+`$deepMerge` is skipped when the target document is empty, and arrays are replaced wholesale rather than concatenated.
 
 ## Others
 

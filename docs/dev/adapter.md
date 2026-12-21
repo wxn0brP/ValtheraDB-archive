@@ -13,8 +13,6 @@ The [Adapter Scaffold](../ecosystem/create.md) generates a ready-to-build packag
 
 ```bash
 bun create @wxn0brp/db-adapter
-```
-
 bunx @wxn0brp/create-db-adapter -v a -n csv
 ```
 
@@ -59,11 +57,11 @@ ValtheraDB uses a layered adapter architecture:
 | Member | Default |
 |--------|---------|
 | `capabilities` | `{ transactions: false, indexes: false, persistent: true }` - override to describe your backend |
-| `bulkAdd(query)` | Loops over `add()` per document |
+| `bulkAdd(query)` | Loops over `add()` per document; `CustomAdapterBase` uses `fileCpu.addBulk()` when the file CPU provides it |
 | `count(query)` | Runs `find()` and returns its length |
 | `createIndex(config)` / `removeIndex(config)` | No-op |
 | `beginTransaction(id, collections)` / `commitTransaction(handle)` / `rollbackTransaction(handle)` | Throw `UnsupportedOperationError` |
-| `version` | Set a `src/version.ts` string so it appears in error context |
+| `version` | Set a `src/version.ts` string so it appears in error context; it is a static constant, not derived from `package.json` |
 | `adapterOpts` | `{ numberId: false, idKey: "_id" }` - merged from `ValtheraClass` options; `idGen` and `idParts` customize ID generation |
 
 Override any of these only when your backend has native support (bulk inserts, `countDocuments`, real indexes, transactions).

@@ -55,7 +55,7 @@ All classes extend `ValtheraError`, so a single `isValtheraError(err)` check cov
 
 - `collection` for every operation except `getCollections`
 - required fields per operation (`search` for reads and writes, `updater` for updates, `data` for `add`, `datas` for `bulkAdd`, `index` for index operations)
-- operator payload types (`$in` and `$nin` need arrays, `$between` needs `[min, max]`, `$regex` needs a `RegExp`, `$pushAll` and `$pullAll` need arrays, `$rename` needs a string)
+- operator payload types (`$in`, `$nin`, `$arrInc` and `$arrIncAll` need arrays, `$between` needs `[min, max]`, `$regex` needs a `RegExp`, `$pushAll` and `$pullAll` need arrays, `$rename` needs a string)
 
 Validation checks structure and payload types only. It does not authorize fields or operators and does not make untrusted input safe. Do not pass raw user input as `search` or `updater`; construct queries from an allowlist and enforce authorization separately.
 

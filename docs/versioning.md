@@ -21,17 +21,17 @@ Third-party packages keep the same name structure under their own npm scope (e.g
 
 ## 2. Core & Meta Package Versioning
 
-The relationship between the meta-package and the core is **synchronized**.
+The core and the meta-package have **independent** version lines. `@wxn0brp/db` re-exports core, the remote client and the dir adapter; its version tracks changes to the meta-package itself, not changes to core.
 
 | Package line | Example | Meaning |
 | ---- | ---- | ---- |
 | `@wxn0brp/db-core` | `0.13.x` | Core logic version |
-| `@wxn0brp/db` | `0.130.x` | **Matches the Core line** |
+| `@wxn0brp/db` | `0.130.x` | Meta-package version, independent of core |
 
-*   **Rule:** `@wxn0brp/db` mirrors the `Minor` and `Patch` version of `@wxn0brp/db-core` in its compressed form (`0.13` -> `0.130`).
-*   **Exception:** If the meta-package itself requires a fix independent of core, the `Patch` version may increment slightly higher, but the `Minor` version will always match the Core.
+*   **Rule:** bump `@wxn0brp/db` only when the meta-package itself changes (its exports, dependencies, or packaging). A core release does not require a meta-package release.
+*   **Dependency:** the meta-package declares a range such as `^0.13.0`, so npm resolves the latest published core within that range. A frozen lockfile keeps the exact resolved version.
 
-Packages that target core 0.13 use the `0.130.x` line.
+The `0.CA.B` scheme in the next section applies to adapters and plugins, not to the meta-package.
 
 ## 3. Adapter & Plugin Versioning Scheme (`0.CA.B`)
 

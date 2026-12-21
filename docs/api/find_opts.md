@@ -151,7 +151,7 @@ Using all operators together to demonstrate the execution stack.
 When using dotted paths or array paths in `select` / `exclude`,
 **paths do not traverse through arrays**.
 If a path segment points to an array (and the next segment is not a numeric index),
-the field is omitted from the result:
+`select` omits the field and `exclude` has no effect:
 
 ```javascript
 // Original Object

@@ -2,7 +2,7 @@
 
 This documentation provides a detailed overview of the `Collection` class, designed for performing CRUD operations on Valthera collections.
 
-All methods accept operator objects only. Runtime validation is enabled by default, and strict TypeScript types apply when `D` is explicit (see [TypeScript Types](./types.md)).
+Search queries accept operator objects and plain field comparisons; updaters accept operator objects and plain field assignments. Function-based search and updaters are not supported. Runtime validation is enabled by default, and strict TypeScript types apply when `D` is explicit (see [TypeScript Types](./types.md)).
 
 ## Class: `Collection<D = Data>`
 

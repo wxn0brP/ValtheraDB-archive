@@ -79,8 +79,12 @@ When both are set, `idGen` wins over `numberId`, and `numberId` wins over the de
 The version of the ValtheraDB core engine.
 
 ```typescript
-db.version; // matches the installed @wxn0brp/db-core version
+db.version; // the value exported from src/version.ts, not derived from package.json
 ```
+
+### `adapter` and `options`
+
+`db.adapter` is the resolved `AdapterBase` instance and `db.options` is the options object passed to the constructor. Both are public and intended for advanced tooling.
 
 ### `async init(...args)`
 
@@ -92,7 +96,7 @@ await db.init();
 
 ### `async close(...args)`
 
-Closes the adapter connection. Subsequent operations will not work until `init()` is called again.
+Closes the adapter connection. The next operation calls `init()` automatically when the adapter is not initialized, so a manual `init()` is not required.
 
 ```typescript
 await db.close();
@@ -223,7 +227,7 @@ Adds a document to a collection.
 
 - **Parameters:**
   - `query` (`VQueryT.Add<T>`): The add query (`{ collection, data, id_gen? }`).
-- **Returns:** `Promise<T & { _id: string }>` - with the generated ID key (`_id` or custom `idKey`).
+- **Returns:** `Promise<T>` - the stored document. With IDs enabled it contains the generated ID key (`_id` or custom `idKey`); use the `Collection.add` overloads for the `T & { _id: string }` static type.
 
 ### `bulkAdd(query)`
 
@@ -313,7 +317,7 @@ Removes one entry if it exists, or adds a new one if it doesn't. Useful for togg
 Counts matching documents.
 
 - **Parameters:**
-  - `query` (`VQueryT.Count<T>`): `{ collection, search }`. Function-based search is **not** supported here.
+  - `query` (`VQueryT.Count<T>`): `{ collection, search }`. Function-based search and updaters are not supported by any operation in the current API.
 - **Returns:** `Promise<number>`
 
 **Note:** The default implementation runs `find()` and returns its length; adapters with native counting override it.

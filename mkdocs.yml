@@ -38,6 +38,7 @@ nav:
       - Extensions: ecosystem/extensions.md
       - Server: ecosystem/server.md
       - CLI: ecosystem/cli.md
+      - Create Adapter: ecosystem/create.md
       - Conduit: ecosystem/conduit.md
       - Other Tools: ecosystem/tools.md
   - Dev's Tutorials:

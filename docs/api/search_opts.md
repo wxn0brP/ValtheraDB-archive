@@ -2,6 +2,8 @@
 
 ## Operators
 
+Operator names are case-insensitive: `$gt`, `$GT` and `$Gt` are equivalent. Keys without a `$` prefix are literal field comparisons.
+
 ### Logical Operators
 
 #### $and
@@ -41,6 +43,8 @@ Negates a condition.
 ```
 
 ### Comparison Operators
+
+Comparison operators require the same `typeof` on both sides, so `{ $gt: { age: 18 } }` does not match the string `"20"`.
 
 #### $ne
 
@@ -154,9 +158,11 @@ For nested fields, use a nested object instead of dotted paths:
 { $exists: { address: { zipCode: true } } }
 ```
 
+When an intermediate object is missing, the nested field does not exist: `$exists: false` matches and `$exists: true` does not.
+
 #### $type
 
-Checks the type of a field.
+Checks the type of a field. The comparison uses the raw `typeof`, so `"object"` also matches arrays and `null`.
 
 ```javascript
 { $type: { age: "number", name: "string" } }
@@ -317,7 +323,7 @@ const isValid = hasFieldsAdvanced(user, criteria); // true
 
 `hasFieldsAdvanced` performs matching only. Operator value validation lives in `validateQuery`, which `ValtheraClass` runs by default before calling the adapter.
 
-Invalid operator payloads (`$in` without an array, `$between` without `[min, max]`, `$regex` without a `RegExp`, and so on) throw `QueryValidationError` with code `QUERY_INVALID`:
+Invalid operator payloads (`$in` without an array, `$between` without `[min, max]`, `$regex` without a `RegExp`, and so on) throw `QueryValidationError` with code `QUERY_INVALID`. `$and` and `$or` cannot appear at the same level of one search object; with `validateQueries: false` the `$and` branch returns early and `$or` is ignored:
 
 ```javascript
 import { isValtheraError } from "@wxn0brp/db-core/errors";
@@ -329,7 +335,7 @@ try {
 }
 ```
 
-If you call `hasFieldsAdvanced` directly, validate the criteria yourself when the input is untrusted. `validateSearch` is exported from `@wxn0brp/db-core/utils/validateQuery` for that purpose.
+If you call `hasFieldsAdvanced` directly, validate the criteria yourself when the input is untrusted. `validateSearch` is exported from `@wxn0brp/db-core/utils/validateQuery` for that purpose. `hasFieldsAdvanced` lives at `@wxn0brp/db-core/utils/hasFieldsAdvanced`, not at the package root.
 
 ### Undefined Values
 
@@ -357,7 +363,7 @@ When using multiple operators including `$and` or `$or`, the execution order is:
 2. `$subset` operator
 3. Comparison operators (`$gt`, `$lt`, `$in`, etc.)
 4. `$not` operator
-5. `$and` / `$or` operators (these are evaluated last and return immediately)
+5. `$and` / `$or` operators (evaluated last; `$and` returns immediately, `$or` is the final test)
 
 This means `$and`/`$or` can short-circuit the evaluation.
 For complex queries, structure your criteria accordingly.

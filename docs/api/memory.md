@@ -32,6 +32,8 @@ const users = await db.users.find({});
 console.log(users.length); // 2
 ```
 
+Pre-populated arrays are stored by reference: mutating the object passed to `createMemoryValthera` after creation also mutates the database. Clone the input first if you need isolation.
+
 ## Capabilities
 
 `capabilities()` reports `{ transactions: false, indexes: false, persistent: false }`. The adapter sets `smartExecutor = true`, so `ValtheraClass` can use per-collection queues with the memory backend.

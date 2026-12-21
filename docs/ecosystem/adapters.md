@@ -47,7 +47,7 @@ To use an adapter manually, install the package and create an instance.
 | Adapter | Storage | Install | Repo |
 |---------|---------|---------|------|
 | dir | Directory of JSON5/JSON/YAML files | `bun add @wxn0brp/db-storage-dir` | [GitHub](https://github.com/wxn0brP/ValtheraDB-storage-dir) |
-| dir-index | Directory storage with BTree index files (`.idx`) for binary-search queries | `bun add @wxn0brp/db-storage-dir-index` | [GitHub](https://github.com/wxn0brP/ValtheraDB-storage-dir-index) |
+| dir-index | Directory storage with index files (`.idx2`) for binary-search queries | `bun add @wxn0brp/db-storage-dir-index` | [GitHub](https://github.com/wxn0brP/ValtheraDB-storage-dir-index) |
 | sqlite | SQLite (Bun/Node/better-sqlite3) | `bun add @wxn0brp/db-storage-sqlite` | [GitHub](https://github.com/wxn0brP/ValtheraDB-storage-sqlite) |
 | postgresql | PostgreSQL via `pg` (`strict` or `lazy` mode) | `bun add @wxn0brp/db-storage-postgresql pg` | [GitHub](https://github.com/wxn0brP/ValtheraDB-storage-postgresql) |
 | mariadb | MariaDB / MySQL via `mariadb`, `mysql2`, or Bun SQL | `bun add @wxn0brp/db-storage-mariadb mariadb` | [GitHub](https://github.com/wxn0brP/ValtheraDB-storage-mariadb) |

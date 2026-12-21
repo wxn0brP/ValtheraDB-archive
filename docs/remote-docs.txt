@@ -10,6 +10,7 @@ Find Options | api/find_opts
 DB Find Options | api/db_find_opts
 Collection | api/collection
 Valthera | api/valthera
+ValtheraCreate | api/create
 Memory DB | api/memory
 Multi Storage | api/multi_storage
 Forge | api/forge

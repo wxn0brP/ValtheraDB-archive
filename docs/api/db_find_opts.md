@@ -29,7 +29,7 @@ Reverses the order of the results.
 // Final results will be: [5, 4, 3, 2, 1]
 ```
 
-**Note:** When `sortBy` is not specified, `reverse` is applied immediately during file iteration. When `sortBy` is used, the final sort order is determined by `sortAsc`.
+**Note:** When `sortBy` is not specified, `reverse` is applied immediately during file iteration. For a string `sortBy`, the final order is determined by `sortAsc`; array sort specs use their per-field `asc`, and `"random()"` ignores `sortAsc`.
 
 ### **`offset`**
 
@@ -277,6 +277,8 @@ Computes the sum of numeric values of a field. Maps output keys to source fields
 
 **Default:** `undefined`
 
+`min` and `max` yield `null` when a group has no numeric values; `avg` and `sum` yield `null` when the count is zero. Group rows contain the `groupBy` fields plus the configured output keys.
+
 ### **`distinct`**
 
 Removes duplicate entries based on the value of a specified field. Only the first occurrence of each unique value is kept.
@@ -315,7 +317,7 @@ Removes duplicate entries based on the value of a specified field. Only the firs
 
 ### With Aggregation (`min`/`max`/`avg`/`sum`/`groupBy`/`count`)
 
-1. Collect all entries from all files
+1. Collect all entries from all files (`reverse` is applied here when specified and `sortBy` is absent)
 2. Group entries by `groupBy` fields (if specified)
 3. Per group, compute `min`, `max`, `avg`, `sum`, `count` (if specified)
 4. Apply `distinct` (if specified)

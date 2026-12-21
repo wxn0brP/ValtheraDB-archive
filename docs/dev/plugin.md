@@ -146,7 +146,7 @@ db.plugin(pluginA);
 db.plugin(pluginB);
 db.plugin(pluginC);
 
-await db.collection("users").find({});
+await db.c("users").find({});
 // Execution order: A -> B -> C -> adapter -> C -> B -> A
 ```
 

@@ -31,7 +31,7 @@ The object is typed as `DbDirOpts`, which already contains every core option exc
 | Option | Type | Description |
 | --- | --- | --- |
 | `executor` | `ExecutorInterface` | Custom executor. Defaults to `SmartExecutor`. |
-| `executorAware` | `boolean` | Marks queries as executor-aware. Defaults to `true`. |
+| `executorAware` | `boolean` | Enables automatic per-collection queues during `init()` when the adapter sets `smartExecutor`. Defaults to `true`. |
 | `validateQueries` | `boolean` | Validates query shape and operators before adapter calls. Defaults to `true`. |
 | `adapterOpts` | `AdapterOpts` | `numberId`, `idKey`, `idGen`, and `idParts` configuration. |
 

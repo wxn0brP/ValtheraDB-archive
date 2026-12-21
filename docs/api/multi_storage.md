@@ -39,6 +39,8 @@ const db = new ValtheraClass({ adapter: multi });
 | `createIndex` / `removeIndex` | No-op (inherited default) |
 | `capabilities` | Inherited default values |
 
+`beginTransaction`, `commitTransaction` and `rollbackTransaction` throw `UnsupportedOperationError` on `MultiBackend`; it has no transactional backend.
+
 **Use cases:** replication, migration, read replicas
 
 ## RoutedStorage
@@ -82,6 +84,9 @@ const routed = new RoutedStorage([
 | `removeCollection` | All matched backends |
 | `getCollections` | Unique union from all rule backends and the default backend |
 | `createIndex` / `removeIndex` | No-op (inherited default) |
+| `capabilities` | Inherited default values |
+
+`beginTransaction`, `commitTransaction` and `rollbackTransaction` throw `UnsupportedOperationError` on `RoutedStorage`; `capabilities()` reports the inherited `{ transactions: false, indexes: false, persistent: true }`.
 
 When no rules match, the `defaultBackend` is used.
 

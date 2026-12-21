@@ -56,7 +56,7 @@ Resolves a single related entry per document using a batched `$in` query. This i
 
 #### `"11"` - One-to-One (Individual)
 
-Similar to `"1"`, but internally performs a `findOne` operation for each document during a `find` query. Less performant but useful with custom adapters or legacy systems.
+Similar to `"1"`, but performs a `findOne` per distinct `pk` value during a `find` query, caching results for repeated keys. It ignores `dbFindOpts`. Less performant but useful with custom adapters or legacy systems.
 
 ```javascript
 {
@@ -102,7 +102,7 @@ Resolves all entries via a pivot/join table. **Requires** the `through` option.
       table: "post_tags",  // pivot collection name
       pk: "postId",       // pivot field referencing source
       fk: "tagId",        // pivot field referencing target
-      db: "main"          // optional: database name for pivot (defaults to source db)
+      db: "main"          // optional: database name for pivot (defaults to the related db from path[0])
     }
   }
 }
@@ -135,7 +135,7 @@ Each relation entry supports these options:
 | `type` | `"1" \| "11" \| "1n" \| "nm" \| "n1"` | `"1"` | Relationship type |
 | `as` | `string` | relation key name | Field name in the result object |
 | `select` | `string[]` | `undefined` | Fields to include from related documents |
-| `dbFindOpts` | `DbFindOpts` | `{}` | Options for the related query (sorting, pagination); applied globally, not per parent |
+| `dbFindOpts` | `DbFindOpts` | `{}` | Options for the related query (sorting, pagination), applied globally rather than per parent; ignored by type `"11"` |
 | `through` | `Object` | `undefined` | Pivot table config for `"nm"` type |
 | `relations` | `Relation` | `undefined` | Nested relations to resolve on related documents |
 
@@ -263,7 +263,7 @@ const post = await relation.findOne(
     ["db1", "posts"],
     { _id: "post123" },
     relations,
-    [["title"], ["author.name"], ["comments.content"]]
+    [["title"], ["author", "name"], ["comments", "content"]]
 );
 
 console.log(post);
@@ -273,7 +273,7 @@ const posts = await relation.find(
     ["db1", "posts"],
     { category: "tech" },
     relations,
-    [["title"], ["author.name"], ["comments.content"]],
+    [["title"], ["author", "name"], ["comments", "content"]],
     { limit: 10 }
 );
 
