@@ -51,7 +51,6 @@ export class LogAdapter extends AdapterBase {
 
 	async init() {
 		await this._segments.ensureCollection("__vdb_id");
-		this._inited = true;
 	}
 
 	async close() {
