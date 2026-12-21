@@ -7,6 +7,7 @@ import {
 import { addId, addIdBulk } from "@wxn0brp/db-core/helpers/addId";
 import { DataInternal } from "@wxn0brp/db-core/types/data";
 import { VQueryT } from "@wxn0brp/db-core/types/query";
+import { resolveCompiledSearch } from "@wxn0brp/db-core/utils/compileQuery";
 import { findObj, matchObj, updateObj } from "@wxn0brp/db-core/utils/process";
 import { version } from "./version";
 
@@ -381,19 +382,10 @@ export class IndexedDBActions extends AdapterBase {
 			return entries.length;
 		}
 
+		const matches = resolveCompiledSearch(query);
 		let count = 0;
 		for (const entry of entries) {
-			if (
-				matchObj(
-					{
-						search,
-						collection: query.collection,
-					},
-					entry,
-				)
-			) {
-				count++;
-			}
+			if (matches(entry)) count++;
 		}
 		return count;
 	}

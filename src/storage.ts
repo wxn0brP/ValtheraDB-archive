@@ -3,7 +3,7 @@ import { CustomAdapterBase } from "@wxn0brp/db-core/base/customAdapter";
 import { addIdBulk } from "@wxn0brp/db-core/helpers/addId";
 import { DataInternal } from "@wxn0brp/db-core/types/data";
 import { VQueryT } from "@wxn0brp/db-core/types/query";
-import { hasFieldsAdvanced } from "@wxn0brp/db-core/utils/hasFieldsAdvanced";
+import { resolveCompiledSearch } from "@wxn0brp/db-core/utils/compileQuery";
 import { version } from "./version";
 
 export class WebStorageActions extends CustomAdapterBase {
@@ -87,8 +87,9 @@ export class WebStorageActions extends CustomAdapterBase {
 			return data.length;
 		}
 
+		const matches = resolveCompiledSearch(config);
 		let count = 0;
-		for (const item of data) if (hasFieldsAdvanced(item, search)) count++;
+		for (const item of data) if (matches(item)) count++;
 		return count;
 	}
 }
