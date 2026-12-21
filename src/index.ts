@@ -173,14 +173,12 @@ export class AccDBValthera extends AdapterBase {
 				);
 			this.db = await makeConnect(this.file);
 		}
-		this._inited = true;
 	}
 
 	async close() {
 		const db = this.db;
 		this.db = null as unknown as SupportedDB;
 		if (db) await db.close().catch(() => {});
-		this._inited = false;
 		this._columns.clear();
 		this._ensured.clear();
 	}
