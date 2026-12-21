@@ -28,27 +28,26 @@ int deep_check(json_t *value_obj, json_t *target_obj, json_t *(*get_func)(const 
     return 1;
 }
 
+int field_matches(json_t *obj, const char *key, json_t *value)
+{
+    json_t *target = json_object_get(obj, key);
+    if (!target)
+        return 0;
+
+    if (json_is_object(value) && !json_is_array(value))
+        return deep_check(value, target, json_object_get);
+
+    return json_equal(target, value);
+}
+
 int has_fields_simple(json_t *obj, json_t *fields)
 {
     const char *key;
     json_t *value;
     json_object_foreach(fields, key, value)
     {
-        json_t *target = json_object_get(obj, key);
-        if (!target)
-        {
+        if (!field_matches(obj, key, value))
             return 0;
-        }
-        if (json_is_object(value) && !json_is_array(value))
-        {
-            if (!deep_check(value, target, json_object_get))
-                return 0;
-        }
-        else
-        {
-            if (!json_equal(target, value))
-                return 0;
-        }
     }
     return 1;
 }

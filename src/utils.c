@@ -1,10 +1,13 @@
 #include "utils.h"
 
 #include <dirent.h>
+#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/mman.h>
 #include <sys/stat.h>
+#include <unistd.h>
 
 bool buf_init(Buffer *b)
 {
@@ -83,70 +86,100 @@ bool wb_writeln(WriteBuffer *wb, const char *data, size_t len)
     return true;
 }
 
+#define LR_LINE_INIT 8192
+
 bool lr_init(LineReader *lr, FILE *f)
 {
     lr->read_pos = 0;
     lr->read_len = 0;
+    lr->line_pos = 0;
     lr->eof = false;
     lr->file = f;
+    lr->line_cap = LR_LINE_INIT;
+    lr->line = (char *)malloc(lr->line_cap);
+    if (!lr->line)
+        return false;
+
+    lr->line[0] = '\0';
     return true;
+}
+
+void lr_free(LineReader *lr)
+{
+    free(lr->line);
+    lr->line = NULL;
+    lr->line_cap = 0;
+}
+
+static bool lr_reserve(LineReader *lr, size_t needed)
+{
+    if (needed <= lr->line_cap)
+        return true;
+
+    size_t cap = lr->line_cap;
+    while (cap < needed)
+    {
+        if (cap > ((size_t)-1) / 2)
+            return false;
+        cap *= 2;
+    }
+
+    char *line = (char *)realloc(lr->line, cap);
+    if (!line)
+        return false;
+
+    lr->line = line;
+    lr->line_cap = cap;
+    return true;
+}
+
+static void lr_trim(LineReader *lr)
+{
+    while (lr->line_pos > 0 &&
+           (lr->line[lr->line_pos - 1] == '\r' ||
+            lr->line[lr->line_pos - 1] == ' ' ||
+            lr->line[lr->line_pos - 1] == '\t'))
+        lr->line_pos--;
 }
 
 const char *lr_next(LineReader *lr, size_t *out_len)
 {
-    static char line_buf[1048576];
-    size_t line_pos = 0;
+    lr->line_pos = 0;
 
     while (1)
     {
         if (lr->read_pos < lr->read_len)
         {
-            char *start = lr->read_buf + lr->read_pos;
-            char *nl = memchr(start, '\n', lr->read_len - lr->read_pos);
+            const char *start = lr->read_buf + lr->read_pos;
+            size_t avail = lr->read_len - lr->read_pos;
+            const char *nl = memchr(start, '\n', avail);
+            size_t seg = nl ? (size_t)(nl - start) : avail;
+
+            if (!lr_reserve(lr, lr->line_pos + seg + 1))
+                return NULL;
+
+            memcpy(lr->line + lr->line_pos, start, seg);
+            lr->line_pos += seg;
+            lr->read_pos += seg + (nl ? 1 : 0);
 
             if (nl)
             {
-                size_t seg = nl - start;
-                if (line_pos + seg >= sizeof(line_buf))
-                {
-                    lr->read_pos += seg + 1;
-                    *out_len = line_pos + seg;
-                    return line_buf;
-                }
-                memcpy(line_buf + line_pos, start, seg);
-                line_pos += seg;
-                lr->read_pos += seg + 1;
-
-                while (line_pos > 0 && (line_buf[line_pos - 1] == '\r' || line_buf[line_pos - 1] == ' ' || line_buf[line_pos - 1] == '\t'))
-                    line_pos--;
-
-                line_buf[line_pos] = '\0';
-                *out_len = line_pos;
-                return line_buf;
-            }
-            else
-            {
-                size_t seg = lr->read_len - lr->read_pos;
-                if (line_pos + seg >= sizeof(line_buf))
-                {
-                    *out_len = line_pos + seg;
-                    lr->read_pos = lr->read_len;
-                    return line_buf;
-                }
-                memcpy(line_buf + line_pos, start, seg);
-                line_pos += seg;
-                lr->read_pos = lr->read_len;
+                lr_trim(lr);
+                lr->line[lr->line_pos] = '\0';
+                *out_len = lr->line_pos;
+                return lr->line;
             }
         }
 
         if (lr->eof)
         {
-            if (line_pos > 0)
+            if (lr->line_pos > 0)
             {
-                line_buf[line_pos] = '\0';
-                *out_len = line_pos;
+                lr_trim(lr);
+                lr->line[lr->line_pos] = '\0';
+                *out_len = lr->line_pos;
                 lr->eof = false;
-                return line_buf;
+                return lr->line;
             }
             return NULL;
         }
@@ -155,10 +188,7 @@ const char *lr_next(LineReader *lr, size_t *out_len)
         lr->read_pos = 0;
         lr->read_len = n;
         if (n == 0)
-        {
             lr->eof = true;
-            continue;
-        }
     }
 }
 
@@ -220,14 +250,26 @@ ResultArray *result_array_new(void)
     if (!arr)
         return NULL;
 
-    arr->capacity = 1024;
+    arr->cap = 4096;
+    arr->len = 0;
+    arr->capacity = 16;
     arr->count = 0;
-    arr->items = (char **)malloc(arr->capacity * sizeof(char *));
-    if (!arr->items)
+    arr->data = (char *)malloc(arr->cap);
+    if (!arr->data)
     {
         free(arr);
         return NULL;
     }
+
+    arr->offsets = (size_t *)malloc(arr->capacity * sizeof(size_t));
+    if (!arr->offsets)
+    {
+        free(arr->data);
+        free(arr);
+        return NULL;
+    }
+
+    arr->data[0] = '\0';
     arr->is_error = false;
 
     return arr;
@@ -251,22 +293,46 @@ ResultArray *result_array_error(const char *error_msg)
 
 bool result_array_add(ResultArray *arr, const char *data, size_t len)
 {
+    if (arr->len > ((size_t)-1) - len - 1)
+        return false;
+
+    size_t needed = arr->len + len + 1;
+    if (needed > arr->cap)
+    {
+        size_t new_cap = arr->cap;
+        while (new_cap < needed)
+        {
+            if (new_cap > ((size_t)-1) / 2)
+                return false;
+            new_cap *= 2;
+        }
+
+        char *new_data = (char *)realloc(arr->data, new_cap);
+        if (!new_data)
+            return false;
+
+        arr->data = new_data;
+        arr->cap = new_cap;
+    }
+
     if (arr->count >= arr->capacity)
     {
         size_t new_cap = arr->capacity * 2;
-        char **new_items = (char **)realloc(arr->items, new_cap * sizeof(char *));
-        if (!new_items)
+        if (new_cap < arr->capacity)
             return false;
 
-        arr->items = new_items;
+        size_t *new_offsets = (size_t *)realloc(arr->offsets, new_cap * sizeof(size_t));
+        if (!new_offsets)
+            return false;
+
+        arr->offsets = new_offsets;
         arr->capacity = new_cap;
     }
 
-    char *copy = copy_result(data, len);
-    if (!copy)
-        return false;
-
-    arr->items[arr->count++] = copy;
+    arr->offsets[arr->count++] = arr->len;
+    memcpy(arr->data + arr->len, data, len);
+    arr->len += len;
+    arr->data[arr->len++] = '\0';
     return true;
 }
 
@@ -275,11 +341,8 @@ void result_array_free(ResultArray *arr)
     if (!arr)
         return;
 
-    for (size_t i = 0; i < arr->count; i++)
-    {
-        free(arr->items[i]);
-    }
-    free(arr->items);
+    free(arr->data);
+    free(arr->offsets);
     free(arr);
 }
 
@@ -304,17 +367,29 @@ static bool is_numeric_db_name(const char *name)
     return true;
 }
 
+static const char *skip_leading_zeros(const char *s)
+{
+    while (s[0] == '0' && s[1] != '\0')
+        s++;
+    return s;
+}
+
 static int compare_db_names(const void *a, const void *b)
 {
     const char *name_a = *(const char *const *)a;
     const char *name_b = *(const char *const *)b;
-    long num_a = strtol(name_a, NULL, 10);
-    long num_b = strtol(name_b, NULL, 10);
+    const char *digits_a = skip_leading_zeros(name_a);
+    const char *digits_b = skip_leading_zeros(name_b);
+    size_t len_a = strcspn(digits_a, ".");
+    size_t len_b = strcspn(digits_b, ".");
 
-    if (num_a < num_b)
-        return -1;
-    if (num_a > num_b)
-        return 1;
+    if (len_a != len_b)
+        return len_a < len_b ? -1 : 1;
+
+    int cmp = strncmp(digits_a, digits_b, len_a);
+    if (cmp != 0)
+        return cmp;
+
     return strcmp(name_a, name_b);
 }
 
@@ -376,6 +451,18 @@ bool get_sorted_db_files(const char *dir, FileList *list)
         if (!is_numeric_db_name(entry->d_name))
             continue;
 
+#ifdef DT_REG
+        if (entry->d_type == DT_REG)
+        {
+            if (!file_list_push(list, entry->d_name))
+            {
+                ok = false;
+                break;
+            }
+            continue;
+        }
+#endif
+
         char filepath[4096];
         if (!build_path(filepath, sizeof(filepath), dir, entry->d_name))
             continue;
@@ -401,4 +488,56 @@ bool get_sorted_db_files(const char *dir, FileList *list)
 
     qsort(list->items, list->len, sizeof(char *), compare_db_names);
     return true;
+}
+
+bool map_file(const char *path, MappedFile *mf)
+{
+    mf->data = NULL;
+    mf->len = 0;
+    mf->map = NULL;
+    mf->fd = -1;
+
+    int fd = open(path, O_RDONLY);
+    if (fd < 0)
+        return false;
+
+    struct stat st;
+    if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode))
+    {
+        close(fd);
+        return false;
+    }
+
+    if (st.st_size == 0)
+    {
+        close(fd);
+        mf->data = "";
+        return true;
+    }
+
+    void *map = mmap(NULL, (size_t)st.st_size, PROT_READ, MAP_PRIVATE, fd, 0);
+    if (map == MAP_FAILED)
+    {
+        close(fd);
+        return false;
+    }
+
+    mf->fd = fd;
+    mf->map = map;
+    mf->data = (const char *)map;
+    mf->len = (size_t)st.st_size;
+    return true;
+}
+
+void unmap_file(MappedFile *mf)
+{
+    if (mf->map)
+        munmap(mf->map, mf->len);
+    if (mf->fd >= 0)
+        close(mf->fd);
+
+    mf->map = NULL;
+    mf->fd = -1;
+    mf->data = NULL;
+    mf->len = 0;
 }

@@ -1,5 +1,5 @@
 import { AdapterError, QueryValidationError } from "@wxn0brp/db-core/errors";
-import { dlopen, FFIType } from "bun:ffi";
+import { dlopen, FFIType, toArrayBuffer } from "bun:ffi";
 import { join } from "path";
 
 const path = join(import.meta.dir, "..", "lib", "libvaltheradb.so");
@@ -44,18 +44,24 @@ const lib = dlopen(path, {
 		],
 		returns: FFIType.void,
 	},
-	get_result_count: {
-		args: [
-			FFIType.ptr,
-		],
-		returns: FFIType.int32_t,
-	},
 	get_result_item: {
 		args: [
 			FFIType.ptr,
 			FFIType.int32_t,
 		],
 		returns: FFIType.cstring,
+	},
+	get_result_data: {
+		args: [
+			FFIType.ptr,
+		],
+		returns: FFIType.ptr,
+	},
+	get_result_data_len: {
+		args: [
+			FFIType.ptr,
+		],
+		returns: FFIType.int32_t,
 	},
 	is_error: {
 		args: [
@@ -66,6 +72,7 @@ const lib = dlopen(path, {
 });
 
 const encoder = new TextEncoder();
+const decoder = new TextDecoder();
 
 function encode(str: string) {
 	return encoder.encode(str + "\0");
@@ -84,12 +91,15 @@ function parseResultArray(ptr: any, findOne: boolean = false) {
 			throw new AdapterError(message);
 		}
 
-		const count = lib.symbols.get_result_count(ptr);
+		const dataPtr = lib.symbols.get_result_data(ptr) as number;
+		const total = lib.symbols.get_result_data_len(ptr) as number;
 		const results = [];
 
-		for (let i = 0; i < count; i++) {
-			const itemStr = lib.symbols.get_result_item(ptr, i) as any;
-			results.push(JSON.parse(itemStr.toString()));
+		if (total > 0) {
+			const text = decoder.decode(toArrayBuffer(dataPtr, 0, total));
+			const parts = text.split("\0");
+			parts.pop();
+			for (const part of parts) results.push(JSON.parse(part));
 		}
 
 		if (findOne) {

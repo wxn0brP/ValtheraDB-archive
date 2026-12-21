@@ -4,9 +4,9 @@
     "description": "",
     "repository": {
         "type": "git",
-        "url": "https://github.com/wxn0brP/ValtheraDB-c-engine.git"
+        "url": "https://github.com/wxn0brP/ValtheraDB-storage-dir-c.git"
     },
-    "homepage": "https://github.com/wxn0brP/ValtheraDB-c-engine",
+    "homepage": "https://github.com/wxn0brP/ValtheraDB-storage-dir-c",
     "author": "wxn0brP",
     "license": "MIT",
     "os": [
@@ -22,8 +22,8 @@
         "prepare": "bash build.sh"
     },
     "dependencies": {
-        "@wxn0brp/db-core": "^0.13.0",
-        "@wxn0brp/db-storage-dir": "^0.130.0"
+        "@wxn0brp/db-core": "^0.13.2",
+        "@wxn0brp/db-storage-dir": "^0.130.1"
     },
     "devDependencies": {
         "@types/bun": "*",

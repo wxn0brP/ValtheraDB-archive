@@ -6,13 +6,16 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "conditions.h"
 #include "has_fields.h"
+#include "prefilter.h"
 #include "utils.h"
 
 typedef struct
 {
     json_t *fields;
     bool one;
+    Prefilter prefilter;
 } RemoveOptions;
 
 typedef struct
@@ -28,9 +31,12 @@ typedef struct
     json_error_t error;
 } RemoveContext;
 
-static bool should_remove_line(RemoveContext *ctx, const char *line)
+static bool should_remove_line(RemoveContext *ctx, const char *line, size_t line_len)
 {
     if (ctx->opts.one && ctx->state.already_removed_one)
+        return false;
+
+    if (!prefilter_matches(&ctx->opts.prefilter, line, line_len))
         return false;
 
     json_t *json = json_loads(line, 0, &ctx->error);
@@ -64,7 +70,13 @@ static bool remove_on_file(const char *file, RemoveContext *ctx)
     }
 
     LineReader lr;
-    lr_init(&lr, in);
+    if (!lr_init(&lr, in))
+    {
+        fclose(in);
+        fclose(out);
+        remove(tmpfile);
+        return false;
+    }
 
     WriteBuffer wb;
     wb_init(&wb, out);
@@ -72,14 +84,16 @@ static bool remove_on_file(const char *file, RemoveContext *ctx)
     size_t line_len;
     const char *line;
     bool ok = true;
+    bool changed = false;
 
     while ((line = lr_next(&lr, &line_len)) != NULL)
     {
         if (line_len == 0)
             continue;
 
-        if (should_remove_line(ctx, line))
+        if (should_remove_line(ctx, line, line_len))
         {
+            changed = true;
             if (!result_array_add(ctx->state.results, line, line_len))
             {
                 ok = false;
@@ -98,6 +112,8 @@ static bool remove_on_file(const char *file, RemoveContext *ctx)
         }
     }
 
+    lr_free(&lr);
+
     if (!wb_flush(&wb))
         ok = false;
 
@@ -106,10 +122,10 @@ static bool remove_on_file(const char *file, RemoveContext *ctx)
     if (fclose(out) != 0)
         ok = false;
 
-    if (ok && rename(tmpfile, file) != 0)
+    if (ok && changed && rename(tmpfile, file) != 0)
         ok = false;
 
-    if (!ok)
+    if (!ok || !changed)
         remove(tmpfile);
 
     return ok;
@@ -121,6 +137,7 @@ static RemoveContext make_remove_context(json_t *fields, bool one)
         .opts = {
             .fields = fields,
             .one = one,
+            .prefilter = {0},
         },
         .state = {
             .results = result_array_new(),
@@ -134,6 +151,7 @@ static RemoveContext make_remove_context(json_t *fields, bool one)
 void *remove_entries(const char *dir, const char *fields_json, bool one)
 {
     json_error_t error;
+    conditions_reset();
 
     json_t *fields = json_loads(fields_json, 0, &error);
     if (!fields)
@@ -147,8 +165,10 @@ void *remove_entries(const char *dir, const char *fields_json, bool one)
     }
 
     RemoveContext ctx = make_remove_context(fields, one);
+    prefilter_init(&ctx.opts.prefilter, fields);
     if (!ctx.state.results)
     {
+        prefilter_free(&ctx.opts.prefilter);
         file_list_free(&files);
         json_decref(fields);
         return NULL;
@@ -169,6 +189,7 @@ void *remove_entries(const char *dir, const char *fields_json, bool one)
 
     file_list_free(&files);
     json_decref(fields);
+    prefilter_free(&ctx.opts.prefilter);
 
     if (!ok)
     {

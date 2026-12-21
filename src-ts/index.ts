@@ -161,7 +161,15 @@ function canPageNatively(dbFindOpts: VQueryT.Find["dbFindOpts"]) {
 
 	const { reverse, sortBy, min, max, avg, groupBy, count } = dbFindOpts;
 
-	return !reverse && !sortBy && !min && !max && !avg && !groupBy && !count;
+	return (
+		!reverse &&
+		!sortBy &&
+		min === undefined &&
+		max === undefined &&
+		avg === undefined &&
+		groupBy === undefined &&
+		count === undefined
+	);
 }
 
 function hasPaging(dbFindOpts: VQueryT.Find["dbFindOpts"]) {

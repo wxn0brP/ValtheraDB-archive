@@ -1,5 +1,6 @@
 #pragma once
 
 #include <stdbool.h>
+#include "export.h"
 
-void *remove_entries(const char *dir, const char *fields_json, bool one);
+VDB_API void *remove_entries(const char *dir, const char *fields_json, bool one);

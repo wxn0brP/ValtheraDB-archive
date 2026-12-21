@@ -7,7 +7,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include "conditions.h"
 #include "has_fields.h"
+#include "prefilter.h"
 #include "utils.h"
 
 typedef struct
@@ -15,6 +17,7 @@ typedef struct
     json_t *fields;
     json_t *updater;
     bool one;
+    Prefilter prefilter;
 } UpdateOptions;
 
 typedef struct
@@ -238,7 +241,13 @@ static bool update_on_file(const char *file, UpdateContext *ctx)
     }
 
     LineReader lr;
-    lr_init(&lr, in);
+    if (!lr_init(&lr, in))
+    {
+        fclose(in);
+        fclose(out);
+        remove(tmpfile);
+        return false;
+    }
 
     WriteBuffer wb;
     wb_init(&wb, out);
@@ -246,13 +255,21 @@ static bool update_on_file(const char *file, UpdateContext *ctx)
     size_t line_len;
     const char *line;
     bool ok = true;
+    bool changed = false;
 
     while ((line = lr_next(&lr, &line_len)) != NULL)
     {
         if (line_len == 0)
             continue;
 
-        // Lazy parsing: fast check if keys exist before parsing JSON
+        if (!prefilter_matches(&ctx->opts.prefilter, line, line_len))
+        {
+            ok = wb_writeln(&wb, line, line_len);
+            if (!ok)
+                break;
+            continue;
+        }
+
         json_t *obj = json_loads(line, 0, &ctx->error);
         if (!obj)
         {
@@ -271,28 +288,29 @@ static bool update_on_file(const char *file, UpdateContext *ctx)
                 break;
             }
 
-            char *dump = json_dumps(obj, JSON_COMPACT);
-            if (!dump)
+            size_t dump_len = json_dumpb(obj, NULL, 0, JSON_COMPACT);
+            Buffer dump;
+            if (dump_len == (size_t)-1 || !buf_init_prealloc(&dump, dump_len + 1))
             {
                 ok = false;
                 json_decref(obj);
                 break;
             }
+            json_dumpb(obj, dump.data, dump.cap - 1, JSON_COMPACT);
+            dump.data[dump_len] = '\0';
+            dump.len = dump_len;
+            changed = true;
 
-            size_t dump_len = strlen(dump);
-            
-            // Add to ResultArray for return value
-            if (!result_array_add(ctx->state.results, dump, dump_len))
+            if (!result_array_add(ctx->state.results, dump.data, dump.len))
             {
-                free(dump);
+                free(dump.data);
                 ok = false;
                 json_decref(obj);
                 break;
             }
 
-            // Write to file
-            ok = wb_writeln(&wb, dump, dump_len);
-            free(dump);
+            ok = wb_writeln(&wb, dump.data, dump.len);
+            free(dump.data);
 
             if (ctx->opts.one)
                 ctx->state.already_updated_one = true;
@@ -308,6 +326,8 @@ static bool update_on_file(const char *file, UpdateContext *ctx)
             break;
     }
 
+    lr_free(&lr);
+
     if (!wb_flush(&wb))
         ok = false;
 
@@ -316,10 +336,10 @@ static bool update_on_file(const char *file, UpdateContext *ctx)
     if (fclose(out) != 0)
         ok = false;
 
-    if (ok && rename(tmpfile, file) != 0)
+    if (ok && changed && rename(tmpfile, file) != 0)
         ok = false;
 
-    if (!ok)
+    if (!ok || !changed)
         remove(tmpfile);
 
     return ok;
@@ -332,6 +352,7 @@ static UpdateContext make_update_context(json_t *fields, json_t *updater, bool o
             .fields = fields,
             .updater = updater,
             .one = one,
+            .prefilter = {0},
         },
         .state = {
             .results = result_array_new(),
@@ -346,6 +367,7 @@ static UpdateContext make_update_context(json_t *fields, json_t *updater, bool o
 void *update_entries(const char *dir, const char *fields_json, const char *updater_json, bool one)
 {
     json_error_t error;
+    conditions_reset();
 
     json_t *fields = json_loads(fields_json, 0, &error);
     if (!fields)
@@ -367,8 +389,10 @@ void *update_entries(const char *dir, const char *fields_json, const char *updat
     }
 
     UpdateContext ctx = make_update_context(fields, updater, one);
+    prefilter_init(&ctx.opts.prefilter, fields);
     if (!ctx.state.results)
     {
+        prefilter_free(&ctx.opts.prefilter);
         file_list_free(&files);
         json_decref(fields);
         json_decref(updater);
@@ -390,6 +414,7 @@ void *update_entries(const char *dir, const char *fields_json, const char *updat
     file_list_free(&files);
     json_decref(fields);
     json_decref(updater);
+    prefilter_free(&ctx.opts.prefilter);
 
     if (!ok)
     {

@@ -1,9 +1,6 @@
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
 #include <ctype.h>
+#include <string.h>
 #include "has_fields.h"
-#include "array_helpers.h"
 #include "conditions.h"
 #include "deep_check.h"
 
@@ -22,112 +19,86 @@ static int normalize_key(const char *src, char *dest, size_t capacity)
 int has_fields_advanced(json_t *obj, json_t *fields)
 {
     if (!json_is_object(fields))
-    {
-        fprintf(stderr, "Fields must be an object\n");
-        exit(1);
-    }
+        return 0;
 
     if (json_object_size(fields) == 0)
         return 1;
 
     const char *key;
     json_t *value;
-    json_object_foreach(fields, key, value)
-    {
-        if (key[0] == '$')
-        {
-            char normalized[256];
-            if (!normalize_key(key, normalized, sizeof(normalized)))
-                return 0;
-
-            if (strcmp(normalized, "$and") == 0)
-            {
-                if (!json_is_array(value))
-                    return 0;
-                size_t index;
-                json_t *sub_fields;
-                json_array_foreach(value, index, sub_fields)
-                {
-                    if (!has_fields_advanced(obj, sub_fields))
-                        return 0;
-                }
-                return 1;
-            }
-
-            if (strcmp(normalized, "$or") == 0)
-            {
-                if (!json_is_array(value))
-                    return 0;
-                size_t index;
-                json_t *sub_fields;
-                json_array_foreach(value, index, sub_fields)
-                {
-                    if (has_fields_advanced(obj, sub_fields))
-                        return 1;
-                }
-                return 0;
-            }
-        }
-    }
-
-    json_t *conditions = json_object();
-    json_t *simple_fields = json_object();
 
     json_object_foreach(fields, key, value)
     {
-        if (key[0] == '$')
+        if (key[0] != '$')
+            continue;
+
+        char normalized[256];
+        if (!normalize_key(key, normalized, sizeof(normalized)))
+            return 0;
+
+        if (strcmp(normalized, "$and") == 0)
         {
-            char normalized[256];
-            if (!normalize_key(key, normalized, sizeof(normalized)))
-            {
-                json_decref(conditions);
-                json_decref(simple_fields);
+            if (!json_is_array(value))
                 return 0;
+
+            size_t index;
+            json_t *sub_fields;
+            json_array_foreach(value, index, sub_fields)
+            {
+                if (!has_fields_advanced(obj, sub_fields))
+                    return 0;
             }
-            json_object_set(conditions, normalized, value);
+            return 1;
         }
-        else
+
+        if (strcmp(normalized, "$or") == 0)
         {
-            json_object_set(simple_fields, key, value);
+            if (!json_is_array(value))
+                return 0;
+
+            size_t index;
+            json_t *sub_fields;
+            json_array_foreach(value, index, sub_fields)
+            {
+                if (has_fields_advanced(obj, sub_fields))
+                    return 1;
+            }
+            return 0;
         }
     }
 
-    int cond_ok = 1;
-    const char *op_key;
-    json_t *op_value;
-    json_object_foreach(conditions, op_key, op_value)
+    json_object_foreach(fields, key, value)
     {
-        if (strcmp(op_key, "$not") == 0)
+        if (key[0] != '$')
+            continue;
+
+        char normalized[256];
+        if (!normalize_key(key, normalized, sizeof(normalized)))
+            return 0;
+
+        if (strcmp(normalized, "$not") == 0)
         {
-            if (has_fields_advanced(obj, op_value))
-                cond_ok = 0;
+            if (has_fields_advanced(obj, value))
+                return 0;
         }
-        else if (strcmp(op_key, "$subset") == 0)
+        else if (strcmp(normalized, "$subset") == 0)
         {
-            if (!has_fields_simple(obj, op_value))
-                cond_ok = 0;
+            if (!has_fields_simple(obj, value))
+                return 0;
         }
-        else
+        else if (!check_condition(obj, normalized, value))
         {
-            if (!check_condition(obj, op_key, op_value))
-                cond_ok = 0;
+            return 0;
         }
     }
 
-    if (!cond_ok)
+    json_object_foreach(fields, key, value)
     {
-        json_decref(conditions);
-        json_decref(simple_fields);
-        return 0;
+        if (key[0] == '$')
+            continue;
+        if (!field_matches(obj, key, value))
+            return 0;
     }
 
-    int fields_ok = 1;
-    if (json_object_size(simple_fields) > 0)
-    {
-        fields_ok = has_fields_simple(obj, simple_fields);
-    }
-
-    json_decref(conditions);
-    json_decref(simple_fields);
-    return fields_ok;
+    return 1;
 }

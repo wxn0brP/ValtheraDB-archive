@@ -23,7 +23,10 @@ typedef struct
 
 typedef struct
 {
-    char **items;
+    char *data;
+    size_t len;
+    size_t cap;
+    size_t *offsets;
     size_t count;
     size_t capacity;
     bool is_error;
@@ -53,7 +56,10 @@ bool wb_flush(WriteBuffer *wb);
 
 typedef struct
 {
-    char read_buf[262144];
+    char *line;
+    size_t line_cap;
+    size_t line_pos;
+    char read_buf[65536];
     size_t read_pos;
     size_t read_len;
     bool eof;
@@ -62,7 +68,19 @@ typedef struct
 
 bool lr_init(LineReader *lr, FILE *f);
 const char *lr_next(LineReader *lr, size_t *out_len);
+void lr_free(LineReader *lr);
 char *copy_result(const char *s, size_t len);
 bool build_path(char *out, size_t out_size, const char *dir, const char *name);
 bool get_sorted_db_files(const char *dir, FileList *list);
 void file_list_free(FileList *list);
+
+typedef struct
+{
+    const char *data;
+    size_t len;
+    void *map;
+    int fd;
+} MappedFile;
+
+bool map_file(const char *path, MappedFile *mf);
+void unmap_file(MappedFile *mf);
