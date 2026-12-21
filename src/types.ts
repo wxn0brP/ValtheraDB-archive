@@ -14,9 +14,3 @@ export interface ValtheraIndexDirInterface {
 		opts?: IndexOpts,
 	): Promise<void>;
 }
-
-declare module "@wxn0brp/db-core/types/query" {
-	export interface VQuery_Control {
-		_dirIndex_files?: string[];
-	}
-}

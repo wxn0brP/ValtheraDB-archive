@@ -16,7 +16,6 @@
         "build": "tsc && tsc-alias"
     },
     "dependencies": {
-        "@wxn0brp/ac": "^0.1.0",
         "@wxn0brp/db-core": "^0.13.0",
         "@wxn0brp/db-storage-dir": "^0.130.0"
     },
