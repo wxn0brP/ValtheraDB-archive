@@ -22,3 +22,13 @@ git log -1 --format=%B origin/ValtheraDB-core
 ```
 
 Branches are at most one day behind their sources.
+
+## How to archive
+
+From inside the clone:
+
+```sh
+./archive.sh
+```
+
+Writes `<repo-name>.tar.gz` next to the clone, with `.git`, full history and all branches as local branches.
