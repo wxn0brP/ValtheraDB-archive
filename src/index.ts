@@ -44,12 +44,10 @@ export class RocksAdapter extends AdapterBase {
 
 	async init() {
 		await openDb(this.db, this.opts);
-		this._inited = true;
 	}
 
 	async close() {
 		await closeDb(this.db);
-		this._inited = false;
 	}
 
 	async getCollections() {
